@@ -168,6 +168,64 @@ Si se quedó `com.example`:
 
 ---
 
+## 2c. Estado y formularios en Compose (etapa 2: login)
+
+*Skill candidata: patrones Kotlin/Compose para quien viene de Java*
+
+### Estado
+
+- **`var x by remember { mutableStateOf(valorInicial) }`**: un valor observable que sobrevive a los redibujados. Cuando cambia, Compose vuelve a llamar a la función y redibuja la pantalla.
+  - **`mutableStateOf`** crea la "caja" observable.
+  - **`remember`** la conserva entre llamadas. Sin `remember` se crearía una caja nueva vacía cada vez.
+  - **`by`**: delegación. Permite usar `x` en lugar de `x.value`.
+- **Imports obligatorios para el `by`:** `androidx.compose.runtime.getValue` y `setValue`. Si faltan, el error del compilador es confuso. Android Studio los ofrece con Alt+Enter.
+- **Estado anulable:** con `mutableStateOf<String?>(null)` hay que poner el tipo, porque con solo `null` Kotlin no puede deducirlo.
+- **`rememberSaveable`** en lugar de `remember` para el estado que debe sobrevivir al **girar el móvil**: Android recrea la Activity al girar. Probarlo siempre con el botón de rotar del emulador.
+
+### Campos de texto "controlados"
+
+- El `OutlinedTextField` **no guarda su texto**: muestra `value` y avisa con `onValueChange`.
+  - Si no actualizas el estado en `onValueChange`, el usuario teclea y no aparece nada.
+  - Es lo contrario de `JTextField.getText()` en Swing.
+- Opciones útiles:
+  - `singleLine = true` para una sola línea.
+  - `keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)` para que el teclado tenga la @ a mano.
+  - `KeyboardType.Password` para contraseñas.
+  - `visualTransformation = PasswordVisualTransformation()` muestra la contraseña como puntos.
+
+### Validación con mensajes de error
+
+- **Un error por campo**, como estado `String?`: `null` es "sin error" y si no, contiene el mensaje.
+- `isError = error != null` pinta el campo en rojo.
+- `supportingText = error?.let { { Text(it) } }` pinta el mensaje debajo.
+  - Recibe una **función que dibuja**, por eso hay dobles llaves.
+- Borrar el error en `onValueChange` (`{ x = it; xError = null }`), para que desaparezca en cuanto el usuario corrige.
+- **Validar al pulsar el botón**, no mientras se escribe, para no marcar en rojo un email a medio teclear.
+- Validar el email con **`android.util.Patterns.EMAIL_ADDRESS.matcher(email).matches()`** y aplicar `trim()` antes.
+- La contraseña de **Firebase Auth** necesita como **mínimo 6 caracteres**: validarlo ya en la app.
+- Botón desactivado mientras falten datos: `enabled = a.isNotBlank() && b.isNotBlank()`. Se recalcula solo.
+
+### Sintaxis Kotlin
+
+- **`if/else` es una expresión** y devuelve valor: `val e = if (ok) null else "Error"`. Sustituye al ternario `? :` de Java, que no existe en Kotlin.
+- **Constantes:** `private const val NOMBRE = 6` es el `private static final` de Java.
+- **Parámetros de tipo función:** `onLogin: (email: String, password: String) -> Unit` equivale a un `BiConsumer<String, String>` de Java.
+  - La pantalla no decide qué pasa al entrar, lo decide quien la usa. Así es reutilizable y se puede probar.
+- **`_`** ignora parámetros de una lambda: `{ _, _ -> }`.
+
+### Navegación sencilla
+
+- Con 2 pantallas sin "volver atrás" entre ellas, como login → lista, basta un **estado + `if`**:
+  - `if (logueado) EventListScreen(...) else LoginScreen(onLogin = { _, _ -> logueado = true })`.
+  - No hace falta `startActivity` ni una librería.
+- Con más pantallas y el botón Atrás entre ellas, como lista → formulario → volver, conviene la librería **Navigation Compose**.
+
+### Vista previa interactiva
+
+- El icono ☝ sobre la `@Preview` permite escribir y pulsar en la vista previa sin arrancar el emulador. Para las acciones se pasa una lambda vacía: `LoginScreen(onLogin = { _, _ -> })`.
+
+---
+
 ## 3. Integrar Claude en el proyecto
 
 *Skill candidata: arrancar proyecto Android, o una skill de metodología*
