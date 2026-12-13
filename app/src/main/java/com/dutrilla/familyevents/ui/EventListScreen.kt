@@ -1,6 +1,7 @@
 package com.dutrilla.familyevents.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -9,37 +10,47 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Card
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.dutrilla.familyevents.model.Evento
 import com.dutrilla.familyevents.model.eventosDePrueba
 import com.dutrilla.familyevents.ui.theme.FamilyEventsTheme
-import java.time.format.DateTimeFormatter
-import java.util.Locale
-
-private val formatoFecha =
-    DateTimeFormatter.ofPattern("d 'de' MMMM 'de' yyyy", Locale.forLanguageTag("es-ES"))
-
 @Composable
-fun EventListScreen(eventos: List<Evento>, modifier: Modifier = Modifier) {
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        items(eventos, key = { it.id }) { evento ->
-            EventoItem(evento)
+fun EventListScreen(
+    eventos: List<Evento>,
+    onNuevo: () -> Unit,
+    onEventoClick: (id: Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(modifier = modifier.fillMaxSize()) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            // Margen inferior extra para que el botón + no tape la última tarjeta
+            contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 88.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            items(eventos, key = { it.id }) { evento ->
+                EventoItem(evento, onClick = { onEventoClick(evento.id) })
+            }
+        }
+        FloatingActionButton(
+            onClick = onNuevo,
+            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp)
+        ) {
+            Text("+", style = MaterialTheme.typography.headlineSmall)
         }
     }
 }
 
 @Composable
-fun EventoItem(evento: Evento, modifier: Modifier = Modifier) {
-    Card(modifier = modifier.fillMaxWidth()) {
+fun EventoItem(evento: Evento, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Card(onClick = onClick, modifier = modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(evento.titulo, style = MaterialTheme.typography.titleMedium)
             Text(evento.fecha.format(formatoFecha), style = MaterialTheme.typography.bodyMedium)
@@ -53,5 +64,5 @@ fun EventoItem(evento: Evento, modifier: Modifier = Modifier) {
 @Preview(showBackground = true)
 @Composable
 fun EventListScreenPreview() {
-    FamilyEventsTheme { EventListScreen(eventosDePrueba) }
+    FamilyEventsTheme { EventListScreen(eventosDePrueba, onNuevo = {}, onEventoClick = {}) }
 }

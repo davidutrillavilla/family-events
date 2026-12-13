@@ -226,6 +226,80 @@ Si se quedó `com.example`:
 
 ---
 
+## 2d. Navegación, ViewModel y formularios (etapa 3: crear y editar)
+
+*Skill candidata: patrones Kotlin/Compose para quien viene de Java*
+
+### Dependencias
+
+- **No inventar versiones.** Las versiones estables actuales están en Google Maven: `https://dl.google.com/android/maven2/<grupo con />/<artefacto>/maven-metadata.xml`. Hay que descartar `alpha`, `beta` y `rc`.
+- La plantilla de Android Studio trae **algunas versiones antiguas** (en 2026: `lifecycle` 2.6.1, `core-ktx` 1.10.1, `activity-compose` 1.8.0). Revisarlas al empezar; actualizarlas en un paso aparte para no mezclar cambios.
+- **Las librerías `androidx.lifecycle` deben ir todas en la misma versión.** Usar una sola entrada `lifecycle = "x.y.z"` en `[versions]` y que todas la referencien.
+- Catálogo `gradle/libs.versions.toml`:
+  - Equivale al `<dependencyManagement>` de Maven.
+  - En `build.gradle.kts`, los guiones del nombre pasan a puntos: `androidx-navigation-compose` se escribe `libs.androidx.navigation.compose`.
+  - Tras cambiarlo, hay que pulsar **Sync Now** en Android Studio.
+- Librerías usadas:
+  - `androidx.navigation:navigation-compose` (2.10.2).
+  - `androidx.lifecycle:lifecycle-viewmodel-compose` (2.11.1).
+- Los **iconos de Material no vienen incluidos**: son la librería `material-icons-core`/`-extended`. Sin ella, se puede usar texto, como `Text("+")`.
+
+### ViewModel
+
+- Guarda los datos de las pantallas y **sobrevive al girar el móvil**. Se obtiene en Compose con `val vm: MiViewModel = viewModel()`.
+- Patrón de exposición:
+  - `private val _x = MutableStateFlow(...)` es lo que modifica el ViewModel.
+  - `val x: StateFlow<...> = _x.asStateFlow()` es la vista de solo lectura que ven las pantallas.
+- Modificar con `_x.update { lista -> lista + nuevo }`, creando **listas nuevas** inmutables. Si se modifica la lista existente, nadie se entera del cambio.
+- Para que un orden se mantenga siempre, se aplica en cada modificación con una función de extensión privada: `private fun List<Evento>.ordenados() = sortedBy { it.fecha }`.
+- En la pantalla: `val eventos by vm.eventos.collectAsState()`.
+- `?:` ("Elvis") da un valor por defecto si algo es `null`: `maxOfOrNull { it.id } ?: 0`.
+
+### Navigation Compose
+
+- `NavHost(navController, startDestination = ...) { composable("ruta") { Pantalla(...) } }` asocia rutas a pantallas, como los `@GetMapping` de una web.
+- **Las rutas y los nombres de argumentos van como constantes**, nunca como texto suelto repetido.
+- `navController.navigate("ruta")` apila la pantalla; el botón Atrás vuelve a la anterior.
+- `navController.popBackStack()` vuelve a la anterior por código, por ejemplo tras pulsar Guardar o Cancelar.
+- **Login → lista:**
+  - Se navega con `navigate(LISTA) { popUpTo(LOGIN) { inclusive = true } }`, que quita el login de la pila.
+  - Así, Atrás en la lista sale de la app.
+- **Argumento opcional:**
+  - La ruta es `"evento?id={id}"`, con `arguments = listOf(navArgument("id") { type = NavType.IntType; defaultValue = -1 })`.
+  - `navigate("evento")` crea y `navigate("evento?id=3")` edita.
+  - Se lee con `entrada.arguments?.getInt("id")`.
+- **Se pasa el `id`, no el objeto.** La pantalla busca los datos en el ViewModel, igual que en una web.
+- **Las pantallas no conocen ni el ViewModel ni el `navController`.** Reciben datos y callbacks (`onGuardar`, `onCancelar`, `onEventoClick`). Toda la conexión está en el `NavHost`.
+- Las rutas tipadas con clases `@Serializable` existen, pero necesitan el plugin de serialización de Kotlin. Para pocas pantallas basta con rutas de texto.
+
+### Formularios
+
+- **Un formulario para crear y para editar:** `eventoInicial: Evento?`. Con `null` crea; con un evento, rellena los campos y cambia el encabezado.
+- Todo el estado del formulario va con **`rememberSaveable`**, para no perder lo escrito al girar el móvil. Admite `LocalDate`, porque es `Serializable`.
+- Para editar se usa **`copy()`** de la `data class`: `evento.copy(titulo = t, fecha = f)` crea una copia con esos campos cambiados y mantiene el `id`.
+- `descripcion.trim().ifEmpty { null }` guarda `null` en lugar de texto vacío.
+- **Smart cast:** Kotlin no da por no nula una variable de estado (`var` con `by`) aunque se compruebe. Hay que copiarla antes a un `val` local: `val f = fecha; if (f != null) usar(f)`.
+- Con muchos campos, el formulario lleva `Modifier.verticalScroll(rememberScrollState())`.
+- Los textos de varias líneas se hacen con `minLines = 3` en `OutlinedTextField`.
+
+### Selector de fecha (Material 3)
+
+- `DatePickerDialog` + `DatePicker(state = rememberDatePickerState(...))` son API experimental. Hay que poner `@OptIn(ExperimentalMaterial3Api::class)` en la función que los usa, no en todo el archivo.
+- **Trabaja en milisegundos UTC**, no en `LocalDate`. Para convertir:
+  - `LocalDate` → milisegundos: `fecha.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()`.
+  - Milisegundos → `LocalDate`: `Instant.ofEpochMilli(ms).atZone(ZoneOffset.UTC).toLocalDate()`.
+  - Hay que usar UTC en los dos sentidos; con la zona local, la fecha puede salir un día desplazada.
+- Para abrir el calendario se usa un **botón** ("Elegir fecha" / "Fecha: …"). Un `OutlinedTextField(readOnly = true)` no recibe bien los toques.
+- El calendario sale en el idioma del sistema del móvil, no en el de la app.
+
+### Listas con acciones
+
+- Tarjeta pulsable: `Card(onClick = ...)`, que incluye el efecto de onda.
+- Botón flotante "crear": `FloatingActionButton` dentro de un `Box`, con `Modifier.align(Alignment.BottomEnd)`.
+  - Hay que dar a la lista un `contentPadding` inferior extra (unos 88 dp) para que el botón no tape la última tarjeta.
+
+---
+
 ## 3. Integrar Claude en el proyecto
 
 *Skill candidata: arrancar proyecto Android, o una skill de metodología*
