@@ -11,6 +11,23 @@ App Android para móvil para gestionar eventos familiares. Es el primer proyecto
 - Creado con la plantilla *Empty Activity* de Android Studio
 - Emulador de pruebas: AVD `Medium_Phone_API_37.0`
 
+## Qué es la app
+
+- La usan **tres personas**: David y sus dos hermanas, que organizan los eventos familiares. Los tres comparten los mismos eventos.
+- Flujo: al abrir la app, **pantalla de login**. Tras entrar, **lista de eventos** creados.
+- Autenticación y datos: **Firebase** (Authentication + Firestore), para que los tres vean y editen los mismos eventos. Se conecta en la etapa 4; antes, login con validación de prueba.
+
+## Plan por etapas
+
+0. ✅ Ejecutar la plantilla y entender el código
+1. Lista de eventos de prueba (`model/Evento.kt`, `ui/EventListScreen.kt`)
+2. Pantalla de login y navegación login → lista (validación de prueba)
+3. Crear y editar eventos (formulario, ViewModel, estado)
+4. Firebase: login real y eventos compartidos en la nube
+5. Recordatorios (notificaciones)
+
+Cada etapa se hace en su propia rama (`etapa-N-...`) y se fusiona en `main` cuando funciona.
+
 ## Cómo trabajamos
 
 - **Por partes y con supervisión.** David quiere supervisar todo. Propón un paso pequeño, explícalo, hazlo cuando lo apruebe, enséñale el resultado y pregunta antes de seguir. Nunca desarrolles varias cosas por tu cuenta.

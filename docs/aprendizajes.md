@@ -124,6 +124,50 @@ Si se quedó `com.example`:
 
 ---
 
+## 2b. Patrones Kotlin y Compose (etapa 1: lista)
+
+*Skill candidata: patrones Kotlin/Compose para quien viene de Java*
+
+### Organización del código
+
+- `model/` contiene los datos (`Evento.kt`).
+- `ui/` contiene las pantallas (`EventListScreen.kt`).
+- `ui/theme/` contiene el tema y viene de la plantilla.
+- Nombres: el dominio en español (`Evento`, `titulo`) y lo técnico en inglés (`EventListScreen`, `model`, `ui`).
+
+### Modelo de datos
+
+- **`data class`** sustituye al POJO de Java: constructor, getters, `equals`, `hashCode` y `toString` en una sola línea. Los `val` son campos `final`.
+- **Campo opcional:** `val descripcion: String? = null`. El `?` permite `null` y el `= null` lo deja como valor por defecto, así que no hacen falta constructores sobrecargados.
+- **Poner un `id` desde el principio**, aunque al pintar no se necesite. Lo pedirán la edición, la base de datos y el `key` de las listas.
+- **`listOf(...)`** crea una lista inmutable, como `List.of(...)` en Java. Una variable de nivel superior equivale a un `static final`.
+- **Fechas:** `java.time.LocalDate` funciona tal cual desde la API 26.
+  - Para formatearlas en español, usar `DateTimeFormatter.ofPattern("d 'de' MMMM 'de' yyyy", Locale.forLanguageTag("es-ES"))`.
+  - No usar `Locale("es","ES")`: está marcado como obsoleto desde Java 19.
+
+### Listas en Compose
+
+- **`LazyColumn`** sustituye a `RecyclerView`/`JList`: solo crea los elementos visibles y no necesita adaptador ni *ViewHolder*.
+- **`items(lista, key = { it.id }) { elemento -> ... }`** recorre la lista elemento a elemento. El `key` permite a Compose seguir cada elemento cuando la lista cambia.
+- Espaciado: `contentPadding = PaddingValues(16.dp)` y `verticalArrangement = Arrangement.spacedBy(12.dp)`.
+- **`Card` + `Column`**: una tarjeta de Material con sus elementos apilados en vertical.
+- **`campo?.let { Text(it) }`** pinta el elemento solo si el campo no es `null`, sin dejar líneas vacías.
+
+### Sintaxis Kotlin que aparece todo el rato
+
+- **Lambda al final:** `f(a) { ... }` es lo mismo que `f(a, { ... })`. Por eso el código de Compose parece bloques, pero son llamadas.
+- **`it`:** nombre automático del parámetro de una lambda con un solo parámetro.
+- **Argumentos con nombre y valores por defecto:** sustituyen a las sobrecargas y a los *builders*.
+- **`16.dp`:** una *extension property*, es decir, una propiedad añadida a `Int` sin herencia. `dp` es la unidad independiente de la densidad de pantalla.
+
+### Flujo de trabajo
+
+- Cada pantalla tiene una función `@Preview` que la dibuja en Android Studio sin arrancar el emulador: botón **Split**.
+- Construir cada pantalla en su propio archivo, recibiendo los datos por parámetro (`EventListScreen(eventos)`). Así se puede probar con datos de ejemplo y conectar los datos reales después.
+- Compilación rápida para comprobar el código sin generar el APK: `gradlew compileDebugKotlin`.
+
+---
+
 ## 3. Integrar Claude en el proyecto
 
 *Skill candidata: arrancar proyecto Android, o una skill de metodología*
