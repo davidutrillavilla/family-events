@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "809898584709",
+    "project_id": "family-events-56ac6",
+    "storage_bucket": "family-events-56ac6.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:809898584709:android:dcb63f9581451e4a8b17ec",
+        "android_client_info": {
+          "package_name": "com.dutrilla.familyevents"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCH1hRiY8wi5jeNNow_iiCvg8g11ACD0Ds"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

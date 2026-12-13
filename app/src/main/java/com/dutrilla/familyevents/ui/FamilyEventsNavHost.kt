@@ -1,8 +1,10 @@
 package com.dutrilla.familyevents.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
@@ -22,23 +24,43 @@ private const val SIN_ID = -1 // en la ruta del formulario: evento nuevo
 fun FamilyEventsNavHost(modifier: Modifier = Modifier) {
     val navController = rememberNavController()
     val viewModel: EventosViewModel = viewModel()
+    val authViewModel: AuthViewModel = viewModel()
 
-    NavHost(navController, startDestination = RUTA_LOGIN, modifier = modifier) {
+    // Si Firebase recuerda la sesión, se entra directo a la lista
+    val inicio = remember { if (authViewModel.haySesion()) RUTA_LISTA else RUTA_LOGIN }
+
+    NavHost(navController, startDestination = inicio, modifier = modifier) {
         composable(RUTA_LOGIN) {
-            // Validación de prueba: hasta la etapa 4 (Firebase) entra cualquiera
-            LoginScreen(onLogin = { _, _ ->
-                navController.navigate(RUTA_LISTA) {
-                    // Quita el login de la pila: Atrás en la lista sale de la app
-                    popUpTo(RUTA_LOGIN) { inclusive = true }
+            val estado by authViewModel.estado.collectAsState()
+
+            // Cuando Firebase confirma el login, se navega a la lista
+            LaunchedEffect(estado.logueado) {
+                if (estado.logueado) {
+                    navController.navigate(RUTA_LISTA) {
+                        // Quita el login de la pila: Atrás en la lista sale de la app
+                        popUpTo(RUTA_LOGIN) { inclusive = true }
+                    }
                 }
-            })
+            }
+
+            LoginScreen(
+                onLogin = { email, password -> authViewModel.entrar(email, password) },
+                cargando = estado.cargando,
+                errorLogin = estado.error
+            )
         }
         composable(RUTA_LISTA) {
             val eventos by viewModel.eventos.collectAsState()
             EventListScreen(
                 eventos = eventos,
                 onNuevo = { navController.navigate(RUTA_EVENTO) },
-                onEventoClick = { id -> navController.navigate("$RUTA_EVENTO?$ARG_ID=$id") }
+                onEventoClick = { id -> navController.navigate("$RUTA_EVENTO?$ARG_ID=$id") },
+                onSalir = {
+                    authViewModel.salir()
+                    navController.navigate(RUTA_LOGIN) {
+                        popUpTo(RUTA_LISTA) { inclusive = true }
+                    }
+                }
             )
         }
         // "evento" crea uno nuevo; "evento?id=3" edita el evento 3

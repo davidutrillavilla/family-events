@@ -9,7 +9,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -32,7 +34,9 @@ private const val LONGITUD_MINIMA_PASSWORD = 6
 @Composable
 fun LoginScreen(
     onLogin: (email: String, password: String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    cargando: Boolean = false,
+    errorLogin: String? = null
 ) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -68,6 +72,15 @@ fun LoginScreen(
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             modifier = Modifier.fillMaxWidth()
         )
+        // Error que devuelve Firebase (credenciales, red...)
+        errorLogin?.let {
+            Text(
+                it,
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(top = 8.dp)
+            )
+        }
         Spacer(Modifier.height(24.dp))
         Button(
             onClick = {
@@ -80,10 +93,15 @@ fun LoginScreen(
                     onLogin(emailLimpio, password)
                 }
             },
-            enabled = email.isNotBlank() && password.isNotBlank(),
+            // Desactivado mientras se comprueba, para no enviar dos veces
+            enabled = !cargando && email.isNotBlank() && password.isNotBlank(),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text("Entrar")
+            if (cargando) {
+                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+            } else {
+                Text("Entrar")
+            }
         }
     }
 }

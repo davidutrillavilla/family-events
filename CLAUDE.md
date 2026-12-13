@@ -23,7 +23,7 @@ App Android para móvil para gestionar eventos familiares. Es el primer proyecto
 0. ✅ Ejecutar la plantilla y entender el código
 1. ✅ Lista de eventos de prueba (`model/Evento.kt`, `ui/EventListScreen.kt`)
 2. ✅ Pantalla de login y navegación login → lista (validación de prueba)
-3. Crear y editar eventos (formulario, ViewModel, estado)
+3. ✅ Crear y editar eventos (formulario, ViewModel, estado)
 4. Firebase: login real (email/contraseña + Google) y eventos compartidos en la nube
 5. Recordatorios (notificaciones)
 
