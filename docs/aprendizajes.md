@@ -1,0 +1,171 @@
+# Aprendizajes del proyecto Family Events
+
+Notas que se van acumulando durante el proyecto y que más adelante se convertirán en skills para futuros proyectos Android.
+
+Cada sección indica la skill a la que podría ir.
+
+---
+
+## 1. Preparar el entorno Android en Windows
+
+*Skill candidata: preparar entorno Android*
+
+### Qué hace falta
+
+Basta con instalar **Android Studio**, que lo trae todo:
+
+- Java (JDK): viene dentro, en `C:\Program Files\Android\Android Studio\jbr`. En 2026 es OpenJDK 25.
+- Android SDK, emulador e imagen del sistema: los descarga el asistente de la primera vez.
+- Gradle: no se instala aparte. Cada proyecto trae su propio *Gradle wrapper* (`gradlew`), que descarga la versión adecuada la primera vez que se compila.
+
+### Instalación
+
+1. Instalar Android Studio con winget:
+
+   ```powershell
+   winget install --id Google.AndroidStudio --exact
+   ```
+
+   El instalador ocupa unos 1,3 GB y pide permiso de administrador y aceptar la licencia del SDK.
+
+2. Abrir Android Studio y seguir el asistente:
+   - Elegir **"Do not import settings"**.
+   - Elegir **Standard**.
+   - Aceptar las licencias. Puede haber varias en la lista de la izquierda.
+
+   Descarga unos 3–4 GB más. La imagen del sistema para el emulador pesa unos 2,1 GB.
+
+### Si el asistente parece colgado
+
+La barra de progreso del asistente se actualiza poco y parece parada. Para saber si sigue avanzando, mira el archivo que se está descargando:
+
+- Está en `%LOCALAPPDATA%\Android\Sdk\.temp\PackageOperation01\*.asdownload`.
+- Mide su tamaño dos veces con unos segundos de diferencia. Si crece, va bien.
+
+Después de descargar, el asistente descomprime e instala, y durante ese rato también parece quieto. No pulsar **Cancel**.
+
+### Comprobar que el entorno está completo
+
+| Qué comprobar | Dónde |
+|---|---|
+| Android Studio | `C:\Program Files\Android\Android Studio` |
+| Java | `...\Android Studio\jbr\bin\java.exe -version` |
+| SDK | `%LOCALAPPDATA%\Android\Sdk` |
+| Plataformas | `Sdk\platforms` (p. ej. `android-37.0`) |
+| Build-tools | `Sdk\build-tools` |
+| adb | `Sdk\platform-tools\adb.exe version` |
+| Emulador | `Sdk\emulator\emulator.exe -version` |
+| Móvil virtual (AVD) | `emulator.exe -list-avds` (el asistente crea `Medium_Phone_API_xx`) |
+| Licencias aceptadas | `Sdk\licenses\android-sdk-license` |
+| Virtualización activa | `(Get-CimInstance Win32_ComputerSystem).HypervisorPresent` → `True` |
+
+Las *command-line tools* del SDK no vienen con el asistente Standard. Son opcionales y se instalan desde el SDK Manager si se necesitan.
+
+### Compilar desde la terminal, sin abrir Android Studio
+
+```powershell
+$env:JAVA_HOME = "$env:ProgramFiles\Android\Android Studio\jbr"
+.\gradlew.bat assembleDebug testDebugUnitTest
+```
+
+El APK queda en `app\build\outputs\apk\debug\app-debug.apk`.
+
+---
+
+## 2. Crear un proyecto nuevo
+
+*Skill candidata: arrancar proyecto Android*
+
+### Decidir antes de crear
+
+Hay tres datos que cuesta cambiar después, así que se deciden antes de abrir el asistente:
+
+- **Nombre visible** de la app.
+- **Paquete** (`applicationId`): debe ser único y propio, por ejemplo `com.dutrilla.<app>`. **Nunca** `com.example`, que Google Play no acepta.
+- **SDK mínimo**: API 26 (Android 8.0) cubre prácticamente todos los móviles actuales.
+
+### Crearlo con el asistente
+
+Conviene crearlo con el asistente de Android Studio en lugar de escribir los archivos a mano, porque la plantilla fija versiones compatibles entre sí de Gradle, del plugin de Android y de Compose.
+
+1. Ir a **New Project → Empty Activity**, la plantilla con Compose.
+2. Rellenar:
+   - Name.
+   - Package name.
+   - Save location.
+   - Minimum SDK.
+   - Build configuration language: **Kotlin DSL**.
+
+**Errores que cometimos:**
+
+- **Package name:** el asistente propone `com.example.<nombre>`. Hay que escribir el paquete propio a mano.
+- **Save location:** el asistente propone una subcarpeta (`...\FamilyEvents`) y la ubicación por defecto es `C:\Users\<usuario>\AndroidStudioProjects`. Hay que revisarla antes de pulsar Finish.
+
+### Cambiar el paquete después de crear el proyecto
+
+Si se quedó `com.example`:
+
+1. Cerrar el proyecto en Android Studio.
+2. En `app/build.gradle.kts`, cambiar `namespace` y `applicationId`.
+3. Mover las carpetas `com/example/<app>` a `com/<nuevo>/<app>` en:
+   - `app/src/main/java`
+   - `app/src/test/java`
+   - `app/src/androidTest/java`
+4. Cambiar `package` e `import` en todos los `.kt`. La prueba `ExampleInstrumentedTest` también comprueba el nombre del paquete como texto.
+5. Volver a abrir el proyecto, hacer *Sync Project with Gradle Files* y compilar para comprobar.
+
+### Primer commit en git
+
+- En un repositorio recién creado, la rama `main` no tiene commits. Hasta que exista el primer commit **no se puede crear otra rama** desde ella, porque una rama es solo un puntero a un commit.
+- Por eso el primer commit, el proyecto tal como sale de la plantilla, va directamente a `main`. Después ya se trabaja con ramas.
+- Antes de hacerlo, comprueba con `git add --dry-run .` qué va a entrar.
+  - `local.properties` debe quedar fuera, porque tiene la ruta del SDK de tu PC. El `.gitignore` de la plantilla ya lo excluye.
+  - El *Gradle wrapper* (`gradlew`, `gradle/wrapper/*`) sí debe entrar.
+
+---
+
+## 3. Integrar Claude en el proyecto
+
+*Skill candidata: arrancar proyecto Android, o una skill de metodología*
+
+### CLAUDE.md en la raíz del proyecto
+
+Claude lo lee automáticamente al trabajar en esa carpeta. Debe incluir:
+
+- Datos del proyecto: nombre, paquete, versiones de SDK, tecnología y emulador.
+- Forma de trabajar: pasos pequeños supervisados, idioma y cómo explicar el código.
+- La regla de anotar aprendizajes en `docs/aprendizajes.md`.
+
+### Claude Code dentro de Android Studio
+
+1. Ir a **File → Settings → Plugins → Marketplace** y buscar "Claude Code".
+2. Instalar **"Claude Code [Beta]" de Anthropic PBC**, que es el oficial. **No** instalar los de terceros que salen antes en la búsqueda ("Claude Code with GUI", "CC GUI"…), porque tienen acceso a tu código y a tu PC.
+   - Tiene peor nota porque no trae una ventana de chat propia: Claude Code se ejecuta en la terminal y el plugin lo conecta con el editor (diferencias, archivo abierto, selección).
+3. Requisito: tener Claude Code instalado en el PC (comando `claude`).
+4. Reiniciar Android Studio, abrir la pestaña **Terminal** y ejecutar `claude`. Aparece como conectado al IDE.
+
+---
+
+## 4. Metodología de trabajo
+
+*Skill candidata: metodología de proyecto con Claude*
+
+- **Pasos pequeños y supervisados.** Proponer un paso, explicarlo, hacerlo con aprobación, enseñar el resultado y preguntar antes de seguir.
+- **Aprender Kotlin desde Java.** Si ya se domina Java, explicar cada pieza nueva comparándola con su equivalente en Java. Lo realmente nuevo es Jetpack Compose, no Kotlin.
+- **Repartir las tareas.** Claude prepara comandos, comprueba el entorno y revisa resultados. Las licencias, los inicios de sesión y las decisiones son de la persona.
+- **Anotar los aprendizajes mientras se trabaja**, no al final, y convertirlos en skills al cerrar cada etapa.
+
+---
+
+## 5. Guardar las skills en Google Drive
+
+*Skill candidata: metodología de proyecto con Claude*
+
+- El conector de Google Drive de Claude **solo ve los archivos y carpetas que ha creado él mismo**. No ve carpetas creadas a mano desde la web, aunque sean tuyas, así que con un enlace a una carpeta propia no sirve.
+- Para usar una carpeta propia, como `Mi unidad\CLAUDE`, hay que instalar **Google Drive para escritorio**. Así aparece como unidad en el PC (normalmente `G:`) y Claude puede copiar ahí los archivos:
+
+  ```powershell
+  winget install --id Google.GoogleDrive --exact
+  ```
+
+  Durante la configuración, elegir la opción por defecto, *Transmitir archivos*.
