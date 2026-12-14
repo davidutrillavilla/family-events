@@ -64,10 +64,12 @@ fun FamilyEventsNavHost(modifier: Modifier = Modifier) {
         composable(RUTA_LISTA) {
             val eventos by viewModel.eventos.collectAsState()
             val error by viewModel.error.collectAsState()
+            val miembros by viewModel.miembros.collectAsState()
             val context = LocalContext.current
             EventListScreen(
                 eventos = eventos,
                 error = error,
+                nombreUsuario = authViewModel.emailActual()?.let { miembros[it] },
                 onNuevo = { navController.navigate(RUTA_EVENTO) },
                 onEventoClick = { id -> navController.navigate("$RUTA_DETALLE/$id") },
                 onSalir = {
@@ -90,21 +92,20 @@ fun FamilyEventsNavHost(modifier: Modifier = Modifier) {
             val fichas by remember(id) { viewModel.fichas(id) }.collectAsState(initial = null)
             val nombres by viewModel.miembros.collectAsState()
 
-            ConBarraVolver("Evento", onVolver = { navController.popBackStack() }) { relleno ->
-                if (evento == null) {
-                    Box(relleno.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator()
-                    }
-                } else {
-                    DetalleEventoScreen(
-                        evento = evento,
-                        fichas = fichas,
-                        nombres = nombres,
-                        onEditar = { navController.navigate("$RUTA_EVENTO?$ARG_ID=$id") },
-                        onFichaClick = { fecha -> navController.navigate("$RUTA_FICHA/$id/$fecha") },
-                        modifier = relleno
-                    )
+            if (evento == null) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
                 }
+            } else {
+                // El detalle lleva su propia cabecera de color con la flecha de volver
+                DetalleEventoScreen(
+                    evento = evento,
+                    fichas = fichas,
+                    nombres = nombres,
+                    onEditar = { navController.navigate("$RUTA_EVENTO?$ARG_ID=$id") },
+                    onFichaClick = { fecha -> navController.navigate("$RUTA_FICHA/$id/$fecha") },
+                    onVolver = { navController.popBackStack() }
+                )
             }
         }
         // "ficha/abc123/2026-12-13": ficha de un día del evento

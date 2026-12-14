@@ -46,6 +46,9 @@ class AuthViewModel : ViewModel() {
 
     fun haySesion(): Boolean = auth.currentUser != null
 
+    /** Email del usuario con sesión, en minúsculas (como los ids de "miembros"). */
+    fun emailActual(): String? = auth.currentUser?.email?.lowercase()
+
     fun entrar(email: String, password: String) = intentarEntrar {
         auth.signInWithEmailAndPassword(email, password).await()
     }

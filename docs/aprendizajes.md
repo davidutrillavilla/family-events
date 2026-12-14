@@ -446,6 +446,51 @@ Si se quedó `com.example`:
 
 ---
 
+## 2g. Cuentas del evento y diseño visual (después de la etapa 4)
+
+*Skills candidatas: lógica de negocio probada con pruebas unitarias y diseño visual con Material 3*
+
+### Lógica en funciones puras
+
+- El cálculo de cuentas (`calcularCuentas`) y el de cuenta atrás y agrupación (`momento`, `agruparEventos`) son **funciones puras**: reciben datos y devuelven datos, sin Firebase ni Compose. Por eso se prueban con JUnit, sin emulador.
+- Los parámetros como `hoy: LocalDate = LocalDate.now()` o `hora: Int` permiten fijar la fecha en las pruebas y en las vistas previas.
+- **Reparto a partes iguales, al céntimo:** `base = total / n`, `sobrante = total % n`, y los primeros `sobrante` pagan un céntimo más. La suma cuadra siempre.
+- **Pocas transferencias:** se ordenan los que deben y los que tienen que recibir de mayor a menor, y se emparejan. Cada pago es `min(debe, recibe)`. Con N personas salen como mucho N − 1 transferencias.
+- **Probar propiedades, no solo valores:** "al aplicar las transferencias todos quedan a cero" y "el reparto suma el total". Esa comprobación se hace en todos los casos.
+- `sealed interface Momento { Futuro, EnCurso, Pasado }`: el `when` obliga a tratar todos los casos, como un *sealed* de Java 17 con *records*.
+
+### Diseño con Material 3
+
+- **Identidad propia:** desactivar el color dinámico (`dynamicColor`), que toma los colores del fondo de pantalla, y definir un `lightColorScheme`/`darkColorScheme` completo, incluidos los `surfaceContainer*`. Se pide a la persona que elija entre 3 paletas descritas.
+- **Contraste:** comprobar el color principal con texto blanco, con un mínimo de 4,5:1. El terracota de marca #C0583A daba 4,47:1, así que se usó #B04F33 para botones y barras.
+- **Tipografía con jerarquía** sin fuentes externas: `Typography().headlineSmall.copy(fontWeight = Bold, letterSpacing = ...)`.
+- **Formas:** `Shapes(...)` en el tema, con tarjetas de 16 dp y campos de 10 dp.
+- **Todas las pantallas usan `MaterialTheme.colorScheme.x`**, nunca colores fijos. Así, cambiar el tema lo cambia todo, como una hoja de estilos.
+- **Componentes de marca en un solo archivo** (`Componentes.kt`): fondo con degradado y confeti (`Modifier.fondoFestivo`), hoja de calendario, etiqueta, avatar con color estable por persona (`hashCode` del email) e iconos de color por servicio.
+- **Técnicas usadas:**
+  - `Brush.linearGradient` y `drawBehind { drawCircle(...) }` para el fondo decorado.
+  - `Modifier.layout { }` propio para montar una tarjeta sobre la cabecera (`solapar`).
+  - `derivedStateOf` para encoger el botón flotante al desplazar la lista.
+  - `Modifier.animateItem()` en las listas.
+  - `imePadding()` para que el teclado no tape el formulario.
+  - Funciones locales (`fun intentarEntrar()` dentro de un composable).
+  - `Icon(..., tint = Color.Unspecified)` para conservar los colores de un logotipo.
+- **Pedir más imaginación:** si el resultado es correcto pero plano, añadir una cabecera con saludo según la hora, el próximo evento destacado con cuenta atrás, insignias de calendario, estados vacíos con ilustración, "HOY" resaltado y progreso de cada día.
+
+### Icono de la app
+
+- Icono adaptativo con dos capas vectoriales de 108×108 (fondo y figura). Todo lo importante va en la **zona segura**: un círculo de radio 33 en el centro.
+- Añadir una capa `<monochrome>` propia para los iconos temáticos de Android 13+, con huecos recortados mediante `fillType="evenOdd"`.
+- Para ver el icono tal como lo dibuja el sistema, sin efectos del launcher: `adb shell am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:<paquete>`.
+
+### Revisar en el emulador
+
+- Instalar y abrir sin Android Studio: `adb install -r app-debug.apk` y `adb shell am start -S -n <paquete>/.MainActivity`.
+- Si la captura sale negra, la pantalla está apagada: `adb shell input keyevent KEYCODE_WAKEUP`.
+- No iniciar sesión por la persona: si la pantalla que hay que revisar necesita sesión, se le pide que entre ella.
+
+---
+
 ## 3. Integrar Claude en el proyecto
 
 *Skill candidata: arrancar proyecto Android, o una skill de metodología*

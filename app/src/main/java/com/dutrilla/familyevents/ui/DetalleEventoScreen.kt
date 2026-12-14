@@ -1,27 +1,46 @@
 package com.dutrilla.familyevents.ui
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.dutrilla.familyevents.R
 import com.dutrilla.familyevents.model.Evento
 import com.dutrilla.familyevents.model.FichaFecha
 import com.dutrilla.familyevents.model.Servicio
@@ -31,7 +50,7 @@ import com.dutrilla.familyevents.ui.theme.FamilyEventsTheme
 import java.time.LocalDate
 
 /**
- * Detalle de un evento: datos generales, total y una tarjeta por día (ficha).
+ * Detalle de un evento: cabecera de color con cifras, las cuentas y una tarjeta por día.
  * [fichas] es null mientras llegan de Firestore.
  * [nombres] traduce el email del encargado a su nombre (colección "miembros").
  */
@@ -42,112 +61,382 @@ fun DetalleEventoScreen(
     nombres: Map<String, String>,
     onEditar: () -> Unit,
     onFichaClick: (fecha: LocalDate) -> Unit,
-    modifier: Modifier = Modifier
+    onVolver: () -> Unit,
+    modifier: Modifier = Modifier,
+    hoy: LocalDate = LocalDate.now()
 ) {
+    // Cálculo rápido (pocos datos): se rehace en cada repintado, sin remember
+    val cuentas = fichas?.let { calcularCuentas(it, nombres) }
+
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item {
-            Cabecera(evento, total = fichas?.sumOf { it.totalCentimos() }, onEditar = onEditar)
+        item(key = "cabecera") {
+            Column {
+                Cabecera(evento, hoy, onVolver, onEditar)
+                Box(Modifier.solapar(SOLAPE).padding(horizontal = 16.dp)) {
+                    TarjetaCifras(evento, fichas, cuentas)
+                }
+            }
         }
+        if (cuentas != null) {
+            item(key = "cuentas") {
+                Column(Modifier.padding(horizontal = 16.dp)) {
+                    Titulo("Cuentas")
+                    TarjetaCuentas(cuentas, nombres)
+                }
+            }
+        }
+        item(key = "titulo-dias") { Titulo("Días", Modifier.padding(horizontal = 16.dp)) }
         when {
             fichas == null -> item {
                 Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
                 }
             }
-            fichas.isEmpty() -> item { Text("Este evento no tiene días") }
+            fichas.isEmpty() -> item {
+                Text("Este evento no tiene días", Modifier.padding(horizontal = 24.dp))
+            }
             else -> items(fichas, key = { it.fecha.toString() }) { ficha ->
-                TarjetaFicha(ficha, nombres, onClick = { onFichaClick(ficha.fecha) })
+                TarjetaDia(
+                    ficha, nombres,
+                    esHoy = ficha.fecha == hoy,
+                    onClick = { onFichaClick(ficha.fecha) },
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
             }
         }
     }
 }
 
+// ---------------------------------------------------------------- Cabecera y cifras
+
 @Composable
-private fun Cabecera(evento: Evento, total: Long?, onEditar: () -> Unit) {
-    Column {
+private fun Cabecera(evento: Evento, hoy: LocalDate, onVolver: () -> Unit, onEditar: () -> Unit) {
+    val colores = MaterialTheme.colorScheme
+    val texto = colores.onPrimary
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .fondoFestivo(colores)
+            .padding(start = 8.dp, end = 16.dp, top = 8.dp, bottom = SOLAPE + 24.dp)
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                evento.titulo,
-                style = MaterialTheme.typography.headlineSmall,
-                modifier = Modifier.weight(1f)
+            IconButton(onClick = onVolver) {
+                Icon(painterResource(R.drawable.ic_flecha_volver), contentDescription = "Volver", tint = texto)
+            }
+            Spacer(Modifier.weight(1f))
+            // Botón "Editar" translúcido sobre el degradado
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(texto.copy(alpha = 0.18f))
+                    .clickable(onClick = onEditar)
+                    .padding(horizontal = 14.dp, vertical = 8.dp)
+            ) {
+                Icon(painterResource(R.drawable.ic_editar), contentDescription = null, tint = texto, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Editar", style = MaterialTheme.typography.labelLarge, color = texto)
+            }
+        }
+        Column(Modifier.padding(start = 16.dp, top = 12.dp)) {
+            val momento = evento.momento(hoy)
+            Etiqueta(
+                if (momento == Momento.Pasado) "Celebrado" else momento.texto(),
+                fondo = texto.copy(alpha = 0.18f),
+                colorTexto = texto
             )
-            TextButton(onClick = onEditar) { Text("Editar") }
+            Spacer(Modifier.height(10.dp))
+            Text(evento.titulo, style = MaterialTheme.typography.headlineMedium, color = texto)
+            Text(textoDias(evento.diasDelEvento()), style = MaterialTheme.typography.bodyMedium, color = texto.copy(alpha = 0.88f))
+            evento.descripcion?.let {
+                Text(
+                    it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = texto.copy(alpha = 0.8f),
+                    modifier = Modifier.padding(top = 6.dp)
+                )
+            }
         }
-        Text(resumenDias(evento), style = MaterialTheme.typography.bodyMedium)
-        evento.descripcion?.let {
-            Text(it, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp))
+    }
+}
+
+/** Tres cifras de un vistazo: días, total y lo que toca a cada uno. */
+@Composable
+private fun TarjetaCifras(evento: Evento, fichas: List<FichaFecha>?, cuentas: Cuentas?) {
+    val colores = MaterialTheme.colorScheme
+    ElevatedCard(
+        colors = CardDefaults.elevatedCardColors(containerColor = colores.surfaceContainerLowest),
+        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 6.dp),
+        shape = RoundedCornerShape(24.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(Modifier.padding(vertical = 18.dp).height(IntrinsicSize.Min)) {
+            val total = fichas?.sumOf { it.totalCentimos() }
+            Cifra("Días", evento.diasDelEvento().size.toString(), Modifier.weight(1f))
+            VerticalDivider(color = colores.outlineVariant)
+            Cifra("Total", total?.aTextoEuros() ?: "…", Modifier.weight(1f), destacada = true)
+            VerticalDivider(color = colores.outlineVariant)
+            val porPersona = cuentas?.saldos?.maxOfOrNull { it.corresponde }
+            Cifra("Cada uno", porPersona?.aTextoEuros() ?: "—", Modifier.weight(1f))
         }
-        if (total != null) {
-            Text(
-                "Total: ${total.aTextoEuros()}",
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(top = 8.dp)
-            )
-        }
-        HorizontalDivider(Modifier.padding(top = 8.dp))
     }
 }
 
 @Composable
-private fun TarjetaFicha(
+private fun Cifra(etiqueta: String, valor: String, modifier: Modifier, destacada: Boolean = false) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            valor,
+            style = MaterialTheme.typography.titleLarge,
+            color = if (destacada) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+            maxLines = 1
+        )
+        Text(
+            etiqueta.uppercase(),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun Titulo(texto: String, modifier: Modifier = Modifier) {
+    Text(
+        texto.uppercase(),
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier.padding(start = 8.dp, top = 8.dp, bottom = 8.dp)
+    )
+}
+
+// ---------------------------------------------------------------- Cuentas
+
+/** Reparto a partes iguales: lo que ha puesto cada uno, su saldo y quién paga a quién. */
+@Composable
+private fun TarjetaCuentas(cuentas: Cuentas, nombres: Map<String, String>) {
+    val colores = MaterialTheme.colorScheme
+    val nombre = { email: String -> nombres[email] ?: email }
+    Card(
+        colors = CardDefaults.cardColors(containerColor = colores.surfaceContainerLowest),
+        border = BorderStroke(1.dp, colores.outlineVariant),
+        shape = RoundedCornerShape(20.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            cuentas.saldos.forEachIndexed { i, s ->
+                if (i > 0) Spacer(Modifier.height(12.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Avatar(s.nombre, s.email, tamano = 40.dp, estilo = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(s.nombre, style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            "Ha puesto ${s.pagado.aTextoEuros()}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colores.onSurfaceVariant
+                        )
+                    }
+                    PastillaSaldo(s.saldo)
+                }
+            }
+
+            if (cuentas.transferencias.isNotEmpty()) {
+                Spacer(Modifier.height(18.dp))
+                Text(
+                    "PARA QUEDAR EN PAZ",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colores.onSurfaceVariant
+                )
+                cuentas.transferencias.forEach { t ->
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(colores.surfaceContainer)
+                            .padding(horizontal = 12.dp, vertical = 10.dp)
+                    ) {
+                        Avatar(nombre(t.de), t.de, tamano = 28.dp)
+                        Icon(
+                            painterResource(R.drawable.ic_flecha_derecha),
+                            contentDescription = "paga a",
+                            tint = colores.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 6.dp).size(16.dp)
+                        )
+                        Avatar(nombre(t.para), t.para, tamano = 28.dp)
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            "${nombre(t.de)} paga a ${nombre(t.para)}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.weight(1f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(t.centimos.aTextoEuros(), style = MaterialTheme.typography.titleSmall, color = colores.primary)
+                    }
+                }
+            } else if (cuentas.total > 0) {
+                Spacer(Modifier.height(14.dp))
+                Text("Estáis en paz: nadie debe nada 🎉", style = MaterialTheme.typography.bodyMedium)
+            }
+
+            if (cuentas.sinEncargado > 0) {
+                Spacer(Modifier.height(14.dp))
+                Surface(
+                    color = colores.errorContainer,
+                    contentColor = colores.onErrorContainer,
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text(
+                        "Hay ${cuentas.sinEncargado.aTextoEuros()} sin encargado: no se incluyen en las cuentas",
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(10.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** "+60,20 €" en oliva (le deben), "−30,10 €" en rojo suave (debe), "En paz" en gris. */
+@Composable
+private fun PastillaSaldo(saldo: Long) {
+    val c = MaterialTheme.colorScheme
+    val (fondo, texto) = when {
+        saldo > 0 -> c.tertiaryContainer to c.onTertiaryContainer
+        saldo < 0 -> c.errorContainer to c.onErrorContainer
+        else -> c.surfaceContainerHigh to c.onSurfaceVariant
+    }
+    Column(horizontalAlignment = Alignment.End) {
+        Etiqueta(if (saldo == 0L) "En paz" else saldo.aTextoSaldo(), fondo, texto)
+        if (saldo != 0L) {
+            Text(
+                if (saldo > 0) "le deben" else "debe",
+                style = MaterialTheme.typography.labelSmall,
+                color = c.onSurfaceVariant,
+                modifier = Modifier.padding(top = 2.dp, end = 4.dp)
+            )
+        }
+    }
+}
+
+// ---------------------------------------------------------------- Días
+
+@Composable
+private fun TarjetaDia(
     ficha: FichaFecha,
     nombres: Map<String, String>,
+    esHoy: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Card(onClick = onClick, modifier = modifier.fillMaxWidth()) {
+    val colores = MaterialTheme.colorScheme
+    val organizados = TipoServicio.entries.count { !ficha.servicio(it).estaVacio() }
+    Card(
+        onClick = onClick,
+        colors = CardDefaults.cardColors(containerColor = colores.surfaceContainerLow),
+        border = if (esHoy) BorderStroke(2.dp, colores.primary) else null,
+        shape = RoundedCornerShape(20.dp),
+        modifier = modifier.fillMaxWidth()
+    ) {
         Column(Modifier.padding(16.dp)) {
-            Row {
-                Text(
-                    ficha.fecha.textoFicha(),
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.weight(1f)
-                )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                InsigniaFecha(ficha.fecha, ancho = 52.dp, resaltada = esHoy)
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(ficha.fecha.textoFicha(), style = MaterialTheme.typography.titleMedium)
+                        if (esHoy) {
+                            Spacer(Modifier.width(8.dp))
+                            Etiqueta("HOY", colores.primary, colores.onPrimary)
+                        }
+                    }
+                    Text(
+                        "$organizados de 3 organizados",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colores.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    LinearProgressIndicator(
+                        progress = { organizados / 3f },
+                        color = colores.primary,
+                        trackColor = colores.surfaceContainerHighest,
+                        drawStopIndicator = {},
+                        modifier = Modifier.fillMaxWidth().height(5.dp).clip(CircleShape)
+                    )
+                }
                 val total = ficha.totalCentimos()
                 if (total > 0) {
+                    Spacer(Modifier.width(12.dp))
                     Text(total.aTextoEuros(), style = MaterialTheme.typography.titleMedium)
                 }
+                Icon(
+                    painterResource(R.drawable.ic_siguiente),
+                    contentDescription = null,
+                    tint = colores.onSurfaceVariant
+                )
             }
+            Spacer(Modifier.height(8.dp))
             TipoServicio.entries.forEach { tipo ->
-                LineaServicio(tipo, ficha.servicio(tipo), nombres)
+                FilaServicio(tipo, ficha.servicio(tipo), nombres)
             }
         }
     }
 }
 
-/** "Vermú:  Bar Paco · David      30,00 €"  o  "Vermú:  —" si está vacío. */
+/** Icono del servicio, qué es (o "Sin organizar"), encargado y precio. */
 @Composable
-private fun LineaServicio(tipo: TipoServicio, servicio: Servicio, nombres: Map<String, String>) {
-    Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
-        Text(
-            "${tipo.nombre}: ",
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.SemiBold
-        )
-        val partes = listOfNotNull(
-            servicio.descripcion.ifBlank { null },
-            servicio.encargado?.let { nombres[it.lowercase()] ?: it } // sin nombre: se muestra el email
-        )
-        Text(
-            partes.joinToString(" · ").ifEmpty { "—" },
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.weight(1f)
-        )
+private fun FilaServicio(tipo: TipoServicio, servicio: Servicio, nombres: Map<String, String>) {
+    val colores = MaterialTheme.colorScheme
+    val vacio = servicio.estaVacio()
+    Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        IconoServicio(tipo, tamano = 36.dp, apagado = vacio)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(tipo.nombre, style = MaterialTheme.typography.labelMedium, color = colores.onSurfaceVariant)
+            Text(
+                servicio.descripcion.ifBlank { if (vacio) "Sin organizar" else "—" },
+                style = MaterialTheme.typography.bodyMedium,
+                fontStyle = if (vacio) FontStyle.Italic else FontStyle.Normal,
+                color = if (vacio) colores.onSurfaceVariant.copy(alpha = 0.7f) else colores.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        servicio.encargado?.let { email ->
+            val nombre = nombres[email.lowercase()] ?: email
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .padding(start = 8.dp)
+                    .clip(CircleShape)
+                    .background(colores.surfaceContainerHighest)
+                    .padding(start = 3.dp, end = 10.dp, top = 3.dp, bottom = 3.dp)
+            ) {
+                Avatar(nombre, email, tamano = 22.dp, estilo = MaterialTheme.typography.labelSmall)
+                Spacer(Modifier.width(6.dp))
+                Text(nombre, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+            }
+        }
         servicio.precioCentimos?.let {
             Text(
                 it.aTextoEuros(),
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(start = 8.dp) // separa el precio del texto
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.padding(start = 10.dp)
             )
         }
     }
 }
 
-@Preview(showBackground = true)
+private fun Servicio.estaVacio() = descripcion.isBlank() && encargado == null && precioCentimos == null
+
+
+@Preview(showBackground = true, heightDp = 1400)
 @Composable
 fun DetalleEventoScreenPreview() {
     val evento = eventosDePrueba[2]
@@ -164,9 +453,11 @@ fun DetalleEventoScreenPreview() {
         DetalleEventoScreen(
             evento = evento,
             fichas = fichas,
-            nombres = mapOf("david@ejemplo.com" to "David", "ana@ejemplo.com" to "Ana"),
+            nombres = mapOf("david@ejemplo.com" to "David", "ana@ejemplo.com" to "Ana", "laura@ejemplo.com" to "Laura"),
             onEditar = {},
-            onFichaClick = {}
+            onFichaClick = {},
+            onVolver = {},
+            hoy = LocalDate.of(2026, 8, 4)
         )
     }
 }

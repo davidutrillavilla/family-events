@@ -7,6 +7,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CardDefaults
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -88,7 +91,19 @@ fun FichaScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text(ficha.fecha.textoFicha(), style = MaterialTheme.typography.headlineSmall)
+        // Cabecera: hoja de calendario y el día
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            InsigniaFecha(ficha.fecha, ancho = 64.dp)
+            Spacer(Modifier.width(16.dp))
+            Column {
+                Text(ficha.fecha.textoFicha(), style = MaterialTheme.typography.headlineSmall)
+                Text(
+                    "Qué hay, quién se encarga y cuánto cuesta",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
 
         TipoServicio.entries.forEach { tipo ->
             val estado = ediciones.getValue(tipo)
@@ -108,8 +123,11 @@ fun FichaScreen(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End)
         ) {
-            TextButton(onClick = onCancelar) { Text("Cancelar") }
-            Button(onClick = {
+            TextButton(onClick = onCancelar, modifier = Modifier.height(52.dp)) { Text("Cancelar") }
+            Button(
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.height(52.dp),
+                onClick = {
                 preciosConError = ediciones
                     .filterValues { !esPrecioValido(it.value.precioTexto) }
                     .keys
@@ -121,7 +139,7 @@ fun FichaScreen(
                     onGuardar(cambios)
                 }
             }) {
-                Text("Guardar")
+                Text("Guardar", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 16.dp))
             }
         }
     }
@@ -135,10 +153,20 @@ private fun BloqueServicio(
     precioConError: Boolean,
     onCambio: (EdicionServicio) -> Unit
 ) {
-    Card(Modifier.fillMaxWidth()) {
+
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        shape = RoundedCornerShape(20.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
         Column(Modifier.padding(16.dp)) {
-            Text(tipo.nombre, style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.height(8.dp))
+            // Icono de color y nombre del servicio
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconoServicio(tipo, tamano = 40.dp)
+                Spacer(Modifier.width(12.dp))
+                Text(tipo.nombre, style = MaterialTheme.typography.titleLarge)
+            }
+            Spacer(Modifier.height(12.dp))
             OutlinedTextField(
                 value = edicion.descripcion,
                 onValueChange = { onCambio(edicion.copy(descripcion = it)) },

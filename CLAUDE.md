@@ -17,6 +17,8 @@ App Android para móvil para gestionar eventos familiares. Es el primer proyecto
 - Flujo: **login** → **lista de eventos** → **detalle del evento** (un día por tarjeta, con totales) → **ficha del día** (vermú, comida y cena). Desde el detalle, **Editar** abre el formulario del evento (título, descripción y días).
 - Un evento tiene **varios días** (sueltos o seguidos, máximo 31). Cada día es una **ficha** con vermú, comida y cena; cada uno tiene descripción, encargado (uno de los miembros) y precio total.
 - Login con **email y contraseña** o **"Entrar con Google"** (Credential Manager). Los usuarios se crean en la consola de Firebase: no hay registro público.
+- **Cuentas del evento:** los gastos se reparten **a partes iguales entre todos los miembros**. Paga el encargado de cada servicio; si un servicio no tiene encargado de la familia, su precio sale en un aviso y no entra en el reparto. El detalle muestra el saldo de cada uno y quién paga a quién para quedar en paz.
+- **Diseño:** paleta propia **terracota** (`ui/theme`), sin color dinámico, con modo claro y oscuro. Las cabeceras usan un degradado terracota → mostaza con "confeti". Los colores de los servicios son mostaza para el vermú, terracota para la comida y oliva para la cena. Icono adaptativo propio, con una versión monocromo.
 
 ## Firebase
 
@@ -33,8 +35,9 @@ App Android para móvil para gestionar eventos familiares. Es el primer proyecto
 
 - `model/Evento.kt`: `Evento`, `FichaFecha`, `Servicio`, `TipoServicio`.
 - `data/`: `EventosRepository` (Firestore y Auth, con `callbackFlow`) y `MiembrosRepository`.
-- `ui/`: ViewModels (`AuthViewModel`, `EventosViewModel`), pantallas (`LoginScreen`, `EventListScreen`, `DetalleEventoScreen`, `FichaScreen`, `EventFormScreen`), `FamilyEventsNavHost` (rutas), `BarraVolver`, y los ayudantes `Fechas.kt` y `Dinero.kt`.
-- Pruebas unitarias en `app/src/test` (`FechasTest`, `DineroTest`).
+- `ui/`: ViewModels (`AuthViewModel`, `EventosViewModel`), pantallas (`LoginScreen`, `EventListScreen`, `DetalleEventoScreen`, `FichaScreen`, `EventFormScreen`), `FamilyEventsNavHost` (rutas), `BarraVolver`, `Componentes.kt` (piezas visuales compartidas) y la lógica pura `Fechas.kt`, `Dinero.kt`, `Cuentas.kt` y `Cuando.kt` (cuenta atrás y agrupación).
+- `res/drawable`: iconos vectoriales propios (Material 3 1.4 ya no trae `material-icons`) y las capas del icono de la app.
+- Pruebas unitarias en `app/src/test` (`FechasTest`, `DineroTest`, `CuentasTest`, `CuandoTest`). La lógica nueva va en funciones puras con sus pruebas.
 
 ## Plan por etapas
 
@@ -45,7 +48,9 @@ App Android para móvil para gestionar eventos familiares. Es el primer proyecto
 4. ✅ Firebase: login real (email/contraseña + Google), eventos de varios días con fichas, compartidos en la nube y protegidos con reglas
 5. Recordatorios (notificaciones)
 
-Cada etapa se hace en su propia rama (`etapa-N-...`) y se fusiona en `main` cuando funciona.
+Además de las etapas: ✅ cuentas del evento y ✅ rediseño visual (rama `cuentas-del-evento`).
+
+Cada etapa o mejora se hace en su propia rama y se fusiona en `main` cuando funciona. El repositorio tiene remoto en GitHub (`origin`): se sube solo cuando David lo pide.
 
 ## Cómo trabajamos
 
