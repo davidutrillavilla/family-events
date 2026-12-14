@@ -90,18 +90,21 @@ fun FamilyEventsNavHost(modifier: Modifier = Modifier) {
             val fichas by remember(id) { viewModel.fichas(id) }.collectAsState(initial = null)
             val nombres by viewModel.miembros.collectAsState()
 
-            if (evento == null) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator()
+            ConBarraVolver("Evento", onVolver = { navController.popBackStack() }) { relleno ->
+                if (evento == null) {
+                    Box(relleno.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator()
+                    }
+                } else {
+                    DetalleEventoScreen(
+                        evento = evento,
+                        fichas = fichas,
+                        nombres = nombres,
+                        onEditar = { navController.navigate("$RUTA_EVENTO?$ARG_ID=$id") },
+                        onFichaClick = { fecha -> navController.navigate("$RUTA_FICHA/$id/$fecha") },
+                        modifier = relleno
+                    )
                 }
-            } else {
-                DetalleEventoScreen(
-                    evento = evento,
-                    fichas = fichas,
-                    nombres = nombres,
-                    onEditar = { navController.navigate("$RUTA_EVENTO?$ARG_ID=$id") },
-                    onFichaClick = { fecha -> navController.navigate("$RUTA_FICHA/$id/$fecha") }
-                )
             }
         }
         // "ficha/abc123/2026-12-13": ficha de un día del evento
@@ -118,22 +121,25 @@ fun FamilyEventsNavHost(modifier: Modifier = Modifier) {
             val miembros by viewModel.miembros.collectAsState()
             val ficha = fichas?.find { it.fecha == fecha }
 
-            when {
-                fichas == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator()
+            ConBarraVolver("Ficha del día", onVolver = { navController.popBackStack() }) { relleno ->
+                when {
+                    fichas == null -> Box(relleno.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator()
+                    }
+                    ficha == null -> Box(relleno.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text("Este día ya no está en el evento")
+                    }
+                    else -> FichaScreen(
+                        ficha = ficha,
+                        miembros = miembros,
+                        onGuardar = { cambios ->
+                            viewModel.guardarServicios(id, fecha, cambios)
+                            navController.popBackStack() // vuelve al detalle
+                        },
+                        onCancelar = { navController.popBackStack() },
+                        modifier = relleno
+                    )
                 }
-                ficha == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("Este día ya no está en el evento")
-                }
-                else -> FichaScreen(
-                    ficha = ficha,
-                    miembros = miembros,
-                    onGuardar = { cambios ->
-                        viewModel.guardarServicios(id, fecha, cambios)
-                        navController.popBackStack() // vuelve al detalle
-                    },
-                    onCancelar = { navController.popBackStack() }
-                )
             }
         }
         // "evento" crea uno nuevo; "evento?id=abc123" edita ese evento
@@ -158,24 +164,28 @@ fun FamilyEventsNavHost(modifier: Modifier = Modifier) {
                 fichas?.map { it.fecha }
             }
 
-            if (diasIniciales == null) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator()
+            val tituloBarra = if (id == null) "Nuevo evento" else "Editar evento"
+            ConBarraVolver(tituloBarra, onVolver = { navController.popBackStack() }) { relleno ->
+                if (diasIniciales == null) {
+                    Box(relleno.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator()
+                    }
+                } else {
+                    EventFormScreen(
+                        eventoInicial = evento,
+                        diasIniciales = diasIniciales,
+                        onGuardar = { titulo, descripcion, dias ->
+                            if (evento == null) {
+                                viewModel.crear(titulo, descripcion, dias)
+                            } else {
+                                viewModel.actualizar(evento.id, titulo, descripcion, dias)
+                            }
+                            navController.popBackStack() // vuelve a donde se estaba
+                        },
+                        onCancelar = { navController.popBackStack() },
+                        modifier = relleno
+                    )
                 }
-            } else {
-                EventFormScreen(
-                    eventoInicial = evento,
-                    diasIniciales = diasIniciales,
-                    onGuardar = { titulo, descripcion, dias ->
-                        if (evento == null) {
-                            viewModel.crear(titulo, descripcion, dias)
-                        } else {
-                            viewModel.actualizar(evento.id, titulo, descripcion, dias)
-                        }
-                        navController.popBackStack() // vuelve a la lista
-                    },
-                    onCancelar = { navController.popBackStack() }
-                )
             }
         }
     }

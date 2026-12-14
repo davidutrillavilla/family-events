@@ -99,14 +99,9 @@ fun EventFormScreen(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(24.dp)
+            .padding(horizontal = 24.dp, vertical = 8.dp)
     ) {
-        Text(
-            if (eventoInicial == null) "Nuevo evento" else "Editar evento",
-            style = MaterialTheme.typography.headlineSmall
-        )
-        Spacer(Modifier.height(24.dp))
-
+        // El título "Nuevo evento" / "Editar evento" va en la barra superior
         OutlinedTextField(
             value = titulo,
             onValueChange = { titulo = it; tituloError = null },
