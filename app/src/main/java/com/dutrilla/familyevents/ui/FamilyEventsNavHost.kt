@@ -1,10 +1,14 @@
 package com.dutrilla.familyevents.ui
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
@@ -12,11 +16,13 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import androidx.navigation.compose.rememberNavController
+import java.time.LocalDate
 
 // Rutas de la app
 private const val RUTA_LOGIN = "login"
 private const val RUTA_LISTA = "lista"
 private const val RUTA_EVENTO = "evento"
+private const val RUTA_DETALLE = "detalle"
 private const val ARG_ID = "id"
 
 @Composable
@@ -55,7 +61,7 @@ fun FamilyEventsNavHost(modifier: Modifier = Modifier) {
                 eventos = eventos,
                 error = error,
                 onNuevo = { navController.navigate(RUTA_EVENTO) },
-                onEventoClick = { id -> navController.navigate("$RUTA_EVENTO?$ARG_ID=$id") },
+                onEventoClick = { id -> navController.navigate("$RUTA_DETALLE/$id") },
                 onSalir = {
                     authViewModel.salir()
                     navController.navigate(RUTA_LOGIN) {
@@ -63,6 +69,31 @@ fun FamilyEventsNavHost(modifier: Modifier = Modifier) {
                     }
                 }
             )
+        }
+        // "detalle/abc123": detalle del evento con sus fichas
+        composable(
+            route = "$RUTA_DETALLE/{$ARG_ID}",
+            arguments = listOf(navArgument(ARG_ID) { type = NavType.StringType })
+        ) { entrada ->
+            val id = entrada.arguments?.getString(ARG_ID).orEmpty()
+            // Se busca en la lista observada: si alguien lo edita, el detalle se actualiza solo
+            val eventos by viewModel.eventos.collectAsState()
+            val evento = eventos.find { it.id == id }
+            val fichas by remember(id) { viewModel.fichas(id) }.collectAsState(initial = null)
+            val nombres by viewModel.miembros.collectAsState()
+
+            if (evento == null) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
+                }
+            } else {
+                DetalleEventoScreen(
+                    evento = evento,
+                    fichas = fichas,
+                    nombres = nombres,
+                    onEditar = { navController.navigate("$RUTA_EVENTO?$ARG_ID=$id") }
+                )
+            }
         }
         // "evento" crea uno nuevo; "evento?id=abc123" edita ese evento
         composable(
@@ -76,20 +107,35 @@ fun FamilyEventsNavHost(modifier: Modifier = Modifier) {
             val id = entrada.arguments?.getString(ARG_ID)
             val evento = id?.let { viewModel.buscar(it) } // null si es nuevo
 
-            EventFormScreen(
-                eventoInicial = evento,
-                onGuardar = { titulo, fecha, descripcion ->
-                    if (evento == null) {
-                        viewModel.crear(titulo, fecha, descripcion)
-                    } else {
-                        viewModel.actualizar(
-                            evento.copy(titulo = titulo, fecha = fecha, descripcion = descripcion)
-                        )
-                    }
-                    navController.popBackStack() // vuelve a la lista
-                },
-                onCancelar = { navController.popBackStack() }
-            )
+            // Días que ya tiene el evento: hay que leer sus fichas de Firestore.
+            // null mientras llegan; un evento nuevo empieza sin días.
+            val diasIniciales: List<LocalDate>? = if (evento == null) {
+                emptyList()
+            } else {
+                val fichas by remember(evento.id) { viewModel.fichas(evento.id) }
+                    .collectAsState(initial = null)
+                fichas?.map { it.fecha }
+            }
+
+            if (diasIniciales == null) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
+                }
+            } else {
+                EventFormScreen(
+                    eventoInicial = evento,
+                    diasIniciales = diasIniciales,
+                    onGuardar = { titulo, descripcion, dias ->
+                        if (evento == null) {
+                            viewModel.crear(titulo, descripcion, dias)
+                        } else {
+                            viewModel.actualizar(evento.id, titulo, descripcion, dias)
+                        }
+                        navController.popBackStack() // vuelve a la lista
+                    },
+                    onCancelar = { navController.popBackStack() }
+                )
+            }
         }
     }
 }

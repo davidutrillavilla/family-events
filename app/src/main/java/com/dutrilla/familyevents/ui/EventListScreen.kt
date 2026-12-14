@@ -97,12 +97,22 @@ fun EventoItem(evento: Evento, onClick: () -> Unit, modifier: Modifier = Modifie
     Card(onClick = onClick, modifier = modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(evento.titulo, style = MaterialTheme.typography.titleMedium)
-            Text(evento.fecha.format(formatoFecha), style = MaterialTheme.typography.bodyMedium)
+            Text(resumenDias(evento), style = MaterialTheme.typography.bodyMedium)
             evento.descripcion?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall)
             }
         }
     }
+}
+
+/**
+ * "4 y 27 – 30 de diciembre de 2026 · 5 días".
+ * Los eventos antiguos no tienen la lista de días: se muestra su rango.
+ */
+fun resumenDias(evento: Evento): String {
+    if (evento.dias.isEmpty()) return textoRango(evento.fechaInicio, evento.fechaFin)
+    val texto = textoDias(evento.dias)
+    return if (evento.dias.size > 1) "$texto · ${evento.dias.size} días" else texto
 }
 
 @Preview(showBackground = true)

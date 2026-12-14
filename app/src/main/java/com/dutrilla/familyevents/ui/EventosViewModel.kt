@@ -3,9 +3,12 @@ package com.dutrilla.familyevents.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.dutrilla.familyevents.data.EventosRepository
+import com.dutrilla.familyevents.data.MiembrosRepository
 import com.dutrilla.familyevents.model.Evento
+import com.dutrilla.familyevents.model.FichaFecha
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -24,7 +27,8 @@ import java.time.LocalDate
  */
 @OptIn(ExperimentalCoroutinesApi::class) // flatMapLatest
 class EventosViewModel(
-    private val repositorio: EventosRepository = EventosRepository()
+    private val repositorio: EventosRepository = EventosRepository(),
+    private val repositorioMiembros: MiembrosRepository = MiembrosRepository()
 ) : ViewModel() {
 
     private val _error = MutableStateFlow<String?>(null)
@@ -49,13 +53,31 @@ class EventosViewModel(
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    /** Miembros de la familia (email → nombre), para mostrar y elegir encargados. */
+    val miembros: StateFlow<Map<String, String>> = repositorio.observarUsuario()
+        .flatMapLatest { usuario ->
+            if (usuario == null) flowOf(emptyMap())
+            else repositorioMiembros.observarMiembros().catch { emit(emptyMap()) }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
     fun buscar(id: String): Evento? = eventos.value.find { it.id == id }
 
-    fun crear(titulo: String, fecha: LocalDate, descripcion: String?) =
-        guardar { repositorio.crear(titulo, fecha, descripcion) }
+    /**
+     * Fichas (días) de un evento, en tiempo real.
+     * Si Firestore da error (p. ej. sin permiso), avisa y devuelve lista vacía en vez de cerrar la app.
+     */
+    fun fichas(idEvento: String): Flow<List<FichaFecha>> = repositorio.observarFichas(idEvento)
+        .catch {
+            _error.value = "No se pudieron cargar los días del evento"
+            emit(emptyList())
+        }
 
-    fun actualizar(evento: Evento) =
-        guardar { repositorio.actualizar(evento) }
+    fun crear(titulo: String, descripcion: String?, fechas: List<LocalDate>) =
+        guardar { repositorio.crearEvento(titulo, descripcion, fechas) }
+
+    fun actualizar(idEvento: String, titulo: String, descripcion: String?, fechas: List<LocalDate>) =
+        guardar { repositorio.actualizarEvento(idEvento, titulo, descripcion, fechas) }
 
     /** Ejecuta una escritura en segundo plano y muestra un aviso si falla. */
     private fun guardar(operacion: suspend () -> Unit) {
