@@ -25,7 +25,17 @@ data class FichaFecha(
     val vermu: Servicio = Servicio(),
     val comida: Servicio = Servicio(),
     val cena: Servicio = Servicio()
-)
+) {
+    /** El servicio de un tipo: ficha.servicio(TipoServicio.CENA) == ficha.cena */
+    fun servicio(tipo: TipoServicio): Servicio = when (tipo) {
+        TipoServicio.VERMU -> vermu
+        TipoServicio.COMIDA -> comida
+        TipoServicio.CENA -> cena
+    }
+
+    /** Suma de los precios de vermú, comida y cena (los vacíos cuentan 0). */
+    fun totalCentimos(): Long = TipoServicio.entries.sumOf { servicio(it).precioCentimos ?: 0L }
+}
 
 /** Vermú, comida o cena de una ficha: qué es, quién se encarga y cuánto cuesta en total. */
 data class Servicio(

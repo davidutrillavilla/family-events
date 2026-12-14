@@ -6,6 +6,8 @@ import com.dutrilla.familyevents.data.EventosRepository
 import com.dutrilla.familyevents.data.MiembrosRepository
 import com.dutrilla.familyevents.model.Evento
 import com.dutrilla.familyevents.model.FichaFecha
+import com.dutrilla.familyevents.model.Servicio
+import com.dutrilla.familyevents.model.TipoServicio
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -78,6 +80,14 @@ class EventosViewModel(
 
     fun actualizar(idEvento: String, titulo: String, descripcion: String?, fechas: List<LocalDate>) =
         guardar { repositorio.actualizarEvento(idEvento, titulo, descripcion, fechas) }
+
+    /** Guarda en una ficha solo los servicios que han cambiado (cada uno por separado). */
+    fun guardarServicios(idEvento: String, fecha: LocalDate, cambios: Map<TipoServicio, Servicio>) =
+        guardar {
+            cambios.forEach { (tipo, servicio) ->
+                repositorio.guardarServicio(idEvento, fecha, tipo, servicio)
+            }
+        }
 
     /** Ejecuta una escritura en segundo plano y muestra un aviso si falla. */
     private fun guardar(operacion: suspend () -> Unit) {

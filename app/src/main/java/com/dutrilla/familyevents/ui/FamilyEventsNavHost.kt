@@ -3,6 +3,7 @@ package com.dutrilla.familyevents.ui
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -23,7 +24,9 @@ private const val RUTA_LOGIN = "login"
 private const val RUTA_LISTA = "lista"
 private const val RUTA_EVENTO = "evento"
 private const val RUTA_DETALLE = "detalle"
+private const val RUTA_FICHA = "ficha"
 private const val ARG_ID = "id"
+private const val ARG_FECHA = "fecha"
 
 @Composable
 fun FamilyEventsNavHost(modifier: Modifier = Modifier) {
@@ -91,7 +94,40 @@ fun FamilyEventsNavHost(modifier: Modifier = Modifier) {
                     evento = evento,
                     fichas = fichas,
                     nombres = nombres,
-                    onEditar = { navController.navigate("$RUTA_EVENTO?$ARG_ID=$id") }
+                    onEditar = { navController.navigate("$RUTA_EVENTO?$ARG_ID=$id") },
+                    onFichaClick = { fecha -> navController.navigate("$RUTA_FICHA/$id/$fecha") }
+                )
+            }
+        }
+        // "ficha/abc123/2026-12-13": ficha de un día del evento
+        composable(
+            route = "$RUTA_FICHA/{$ARG_ID}/{$ARG_FECHA}",
+            arguments = listOf(
+                navArgument(ARG_ID) { type = NavType.StringType },
+                navArgument(ARG_FECHA) { type = NavType.StringType }
+            )
+        ) { entrada ->
+            val id = entrada.arguments?.getString(ARG_ID).orEmpty()
+            val fecha = LocalDate.parse(entrada.arguments?.getString(ARG_FECHA))
+            val fichas by remember(id) { viewModel.fichas(id) }.collectAsState(initial = null)
+            val miembros by viewModel.miembros.collectAsState()
+            val ficha = fichas?.find { it.fecha == fecha }
+
+            when {
+                fichas == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
+                }
+                ficha == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text("Este día ya no está en el evento")
+                }
+                else -> FichaScreen(
+                    ficha = ficha,
+                    miembros = miembros,
+                    onGuardar = { cambios ->
+                        viewModel.guardarServicios(id, fecha, cambios)
+                        navController.popBackStack() // vuelve al detalle
+                    },
+                    onCancelar = { navController.popBackStack() }
                 )
             }
         }

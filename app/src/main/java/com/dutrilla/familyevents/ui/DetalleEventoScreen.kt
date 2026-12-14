@@ -41,6 +41,7 @@ fun DetalleEventoScreen(
     fichas: List<FichaFecha>?,
     nombres: Map<String, String>,
     onEditar: () -> Unit,
+    onFichaClick: (fecha: LocalDate) -> Unit,
     modifier: Modifier = Modifier
 ) {
     LazyColumn(
@@ -59,7 +60,7 @@ fun DetalleEventoScreen(
             }
             fichas.isEmpty() -> item { Text("Este evento no tiene días") }
             else -> items(fichas, key = { it.fecha.toString() }) { ficha ->
-                TarjetaFicha(ficha, nombres)
+                TarjetaFicha(ficha, nombres, onClick = { onFichaClick(ficha.fecha) })
             }
         }
     }
@@ -92,8 +93,13 @@ private fun Cabecera(evento: Evento, total: Long?, onEditar: () -> Unit) {
 }
 
 @Composable
-private fun TarjetaFicha(ficha: FichaFecha, nombres: Map<String, String>, modifier: Modifier = Modifier) {
-    Card(modifier = modifier.fillMaxWidth()) {
+private fun TarjetaFicha(
+    ficha: FichaFecha,
+    nombres: Map<String, String>,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Card(onClick = onClick, modifier = modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
             Row {
                 Text(
@@ -141,17 +147,6 @@ private fun LineaServicio(tipo: TipoServicio, servicio: Servicio, nombres: Map<S
     }
 }
 
-/** El servicio de un tipo dentro de la ficha. */
-private fun FichaFecha.servicio(tipo: TipoServicio): Servicio = when (tipo) {
-    TipoServicio.VERMU -> vermu
-    TipoServicio.COMIDA -> comida
-    TipoServicio.CENA -> cena
-}
-
-/** Suma de los precios de vermú, comida y cena (los vacíos cuentan 0). */
-private fun FichaFecha.totalCentimos(): Long =
-    listOf(vermu, comida, cena).sumOf { it.precioCentimos ?: 0L }
-
 @Preview(showBackground = true)
 @Composable
 fun DetalleEventoScreenPreview() {
@@ -170,7 +165,8 @@ fun DetalleEventoScreenPreview() {
             evento = evento,
             fichas = fichas,
             nombres = mapOf("david@ejemplo.com" to "David", "ana@ejemplo.com" to "Ana"),
-            onEditar = {}
+            onEditar = {},
+            onFichaClick = {}
         )
     }
 }
