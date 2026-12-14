@@ -12,7 +12,20 @@
           "package_name": "com.dutrilla.familyevents"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "809898584709-g0kbml07ip272i9t2sgsqg0n5vtou0bj.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.dutrilla.familyevents",
+            "certificate_hash": "4a5a96ef10817a465bfa5f40366f35ac3cb63032"
+          }
+        },
+        {
+          "client_id": "809898584709-8qh4oq4hkna4id7alep7fvlk8cmsvk10.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyCH1hRiY8wi5jeNNow_iiCvg8g11ACD0Ds"
@@ -20,7 +33,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "809898584709-8qh4oq4hkna4id7alep7fvlk8cmsvk10.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }

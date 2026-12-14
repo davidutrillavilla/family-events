@@ -3,6 +3,7 @@ package com.dutrilla.familyevents.ui
 import android.util.Patterns
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,7 +13,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,6 +37,7 @@ private const val LONGITUD_MINIMA_PASSWORD = 6
 @Composable
 fun LoginScreen(
     onLogin: (email: String, password: String) -> Unit,
+    onLoginGoogle: () -> Unit,
     modifier: Modifier = Modifier,
     cargando: Boolean = false,
     errorLogin: String? = null
@@ -103,11 +107,27 @@ fun LoginScreen(
                 Text("Entrar")
             }
         }
+        // Separador "—— o ——"
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(vertical = 16.dp)
+        ) {
+            HorizontalDivider(Modifier.weight(1f))
+            Text("o", modifier = Modifier.padding(horizontal = 12.dp), style = MaterialTheme.typography.bodyMedium)
+            HorizontalDivider(Modifier.weight(1f))
+        }
+        OutlinedButton(
+            onClick = onLoginGoogle,
+            enabled = !cargando,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Entrar con Google")
+        }
     }
 }
 
 @Preview(showBackground = true)
 @Composable
 fun LoginScreenPreview() {
-    FamilyEventsTheme { LoginScreen(onLogin = { _, _ -> }) }
+    FamilyEventsTheme { LoginScreen(onLogin = { _, _ -> }, onLoginGoogle = {}) }
 }

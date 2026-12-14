@@ -11,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -51,8 +52,11 @@ fun FamilyEventsNavHost(modifier: Modifier = Modifier) {
                 }
             }
 
+            // La Activity actual: Credential Manager la necesita para mostrar la hoja de cuentas
+            val context = LocalContext.current
             LoginScreen(
                 onLogin = { email, password -> authViewModel.entrar(email, password) },
+                onLoginGoogle = { authViewModel.entrarConGoogle(context) },
                 cargando = estado.cargando,
                 errorLogin = estado.error
             )
@@ -60,13 +64,14 @@ fun FamilyEventsNavHost(modifier: Modifier = Modifier) {
         composable(RUTA_LISTA) {
             val eventos by viewModel.eventos.collectAsState()
             val error by viewModel.error.collectAsState()
+            val context = LocalContext.current
             EventListScreen(
                 eventos = eventos,
                 error = error,
                 onNuevo = { navController.navigate(RUTA_EVENTO) },
                 onEventoClick = { id -> navController.navigate("$RUTA_DETALLE/$id") },
                 onSalir = {
-                    authViewModel.salir()
+                    authViewModel.salir(context)
                     navController.navigate(RUTA_LOGIN) {
                         popUpTo(RUTA_LISTA) { inclusive = true }
                     }

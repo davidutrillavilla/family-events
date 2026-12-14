@@ -1,0 +1,31 @@
+// Reglas de seguridad de Firestore del proyecto family-events-56ac6.
+// Copia de lo publicado en la consola de Firebase (Firestore → Reglas).
+// Si se cambian aquí, hay que pegarlas y publicarlas en la consola.
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ¿El usuario está en la lista de miembros de la familia?
+    // El id de cada documento de "miembros" es el email en minúsculas.
+    function esMiembro() {
+      return request.auth != null
+        && request.auth.token.email != null
+        && exists(/databases/$(database)/documents/miembros/$(request.auth.token.email.lower()));
+    }
+
+    // Miembros: se leen desde la app; solo se cambian desde la consola
+    match /miembros/{email} {
+      allow read: if esMiembro();
+      allow write: if false;
+    }
+
+    match /eventos/{eventoId} {
+      allow read, write: if esMiembro();
+
+      match /fichas/{fichaId} {
+        allow read, write: if esMiembro();
+      }
+    }
+  }
+}
