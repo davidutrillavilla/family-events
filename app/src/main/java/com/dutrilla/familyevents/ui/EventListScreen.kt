@@ -28,9 +28,10 @@ import com.dutrilla.familyevents.ui.theme.FamilyEventsTheme
 fun EventListScreen(
     eventos: List<Evento>,
     onNuevo: () -> Unit,
-    onEventoClick: (id: Int) -> Unit,
+    onEventoClick: (id: String) -> Unit,
     onSalir: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    error: String? = null
 ) {
     Column(modifier = modifier.fillMaxSize()) {
         // Cabecera: título y botón para cerrar sesión
@@ -45,6 +46,14 @@ fun EventListScreen(
             )
             TextButton(onClick = onSalir) { Text("Salir") }
         }
+        error?.let {
+            Text(
+                it,
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(horizontal = 16.dp)
+            )
+        }
         ListaConBotonNuevo(eventos, onNuevo, onEventoClick, Modifier.weight(1f))
     }
 }
@@ -53,10 +62,17 @@ fun EventListScreen(
 private fun ListaConBotonNuevo(
     eventos: List<Evento>,
     onNuevo: () -> Unit,
-    onEventoClick: (id: Int) -> Unit,
+    onEventoClick: (id: String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Box(modifier = modifier.fillMaxSize()) {
+        if (eventos.isEmpty()) {
+            Text(
+                "Todavía no hay eventos. Pulsa + para crear el primero.",
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.align(Alignment.Center).padding(32.dp)
+            )
+        }
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             // Margen inferior extra para que el botón + no tape la última tarjeta

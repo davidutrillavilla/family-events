@@ -18,7 +18,6 @@ private const val RUTA_LOGIN = "login"
 private const val RUTA_LISTA = "lista"
 private const val RUTA_EVENTO = "evento"
 private const val ARG_ID = "id"
-private const val SIN_ID = -1 // en la ruta del formulario: evento nuevo
 
 @Composable
 fun FamilyEventsNavHost(modifier: Modifier = Modifier) {
@@ -51,8 +50,10 @@ fun FamilyEventsNavHost(modifier: Modifier = Modifier) {
         }
         composable(RUTA_LISTA) {
             val eventos by viewModel.eventos.collectAsState()
+            val error by viewModel.error.collectAsState()
             EventListScreen(
                 eventos = eventos,
+                error = error,
                 onNuevo = { navController.navigate(RUTA_EVENTO) },
                 onEventoClick = { id -> navController.navigate("$RUTA_EVENTO?$ARG_ID=$id") },
                 onSalir = {
@@ -63,16 +64,17 @@ fun FamilyEventsNavHost(modifier: Modifier = Modifier) {
                 }
             )
         }
-        // "evento" crea uno nuevo; "evento?id=3" edita el evento 3
+        // "evento" crea uno nuevo; "evento?id=abc123" edita ese evento
         composable(
             route = "$RUTA_EVENTO?$ARG_ID={$ARG_ID}",
             arguments = listOf(navArgument(ARG_ID) {
-                type = NavType.IntType
-                defaultValue = SIN_ID
+                type = NavType.StringType
+                nullable = true // sin id: evento nuevo
+                defaultValue = null
             })
         ) { entrada ->
-            val id = entrada.arguments?.getInt(ARG_ID) ?: SIN_ID
-            val evento = viewModel.buscar(id) // null si es nuevo
+            val id = entrada.arguments?.getString(ARG_ID)
+            val evento = id?.let { viewModel.buscar(it) } // null si es nuevo
 
             EventFormScreen(
                 eventoInicial = evento,
