@@ -300,6 +300,152 @@ Si se quedó `com.example`:
 
 ---
 
+## 2e. Firebase: login real y datos compartidos (etapa 4)
+
+*Skill candidata: Firebase Auth + Firestore en una app Android pequeña*
+
+### Poner Firebase en el proyecto
+
+1. En la consola de Firebase: crear el proyecto y registrar la app Android con el **mismo paquete** que `namespace`/`applicationId`.
+2. Descargar `google-services.json` a la carpeta **`app/`** del proyecto, no a la raíz.
+3. En Gradle:
+   - Plugin `com.google.gms.google-services`: `apply false` en el `build.gradle.kts` de la raíz y aplicado en el de `app`.
+   - Dependencias: `platform(firebase-bom)` + `firebase-auth` + `firebase-firestore` (sin versión, la pone el BoM) + `kotlinx-coroutines-play-services` para usar `.await()`.
+4. **Versiones:** consultarlas siempre en Google Maven o Maven Central, nunca de memoria. Con PowerShell: `Invoke-WebRequest https://dl.google.com/android/maven2/<grupo con />/<artefacto>/maven-metadata.xml` y leer las versiones estables (sin alpha, beta ni rc).
+
+**Error típico:** `Module was compiled with an incompatible version of Kotlin. The binary version of its metadata is 2.4.0, expected version is 2.2.0`. El Firebase reciente está compilado con un Kotlin más nuevo que el de la plantilla de Android Studio. **Solución:** subir la versión de Kotlin en `libs.versions.toml`, por ejemplo de 2.2.10 a 2.4.21. No hay que bajar Firebase.
+
+### Authentication
+
+- Para una app familiar, **no se pone registro público**: los usuarios se crean en la consola (Authentication → Usuarios → Agregar usuario), y Claude no ve ni pide las contraseñas.
+- Firebase recuerda la sesión en el móvil: `auth.currentUser != null` al arrancar → se entra directo a la lista.
+- Los errores se traducen por tipo de excepción: `FirebaseAuthInvalidCredentialsException`/`InvalidUserException` → "Email o contraseña incorrectos", `FirebaseNetworkException` → sin conexión, `FirebaseTooManyRequestsException` → demasiados intentos.
+- **No pulsar "Actualizar para habilitar"** (Identity Platform). No hace falta y cambia el plan.
+
+### Firestore: estructura
+
+- Al crear la base de datos se elige la región, que no se puede cambiar (para España, `europe-southwest1`, Madrid), y el **modo producción**, que deniega todo hasta escribir reglas.
+- Modelo usado:
+  - `eventos/{id}`: datos generales y lista `dias` en texto ISO.
+  - `eventos/{id}/fichas/{fecha ISO}`: un documento por día, con un mapa por servicio.
+  - `miembros/{email en minúsculas}`: con el campo `nombre`.
+- **Fechas** como texto ISO (`"2026-12-13"`): se ordenan bien como texto y se leen fácilmente en la consola.
+- **Dinero** en céntimos (`Long`). Nunca `Double`.
+- Usar el día como id de la ficha evita duplicados y permite ordenar con `orderBy(FieldPath.documentId())`.
+
+### Firestore: reglas de seguridad
+
+- **Las reglas no se heredan en subcolecciones.** `match /eventos/{id}` no cubre `eventos/{id}/fichas/...`: hace falta un `match /fichas/{fichaId}` dentro, con su propio `allow`.
+- **Lista de acceso con `exists()`.** Que solo entren los emails de `miembros`:
+  ```
+  function esMiembro() {
+    return request.auth != null && request.auth.token.email != null
+      && exists(/databases/$(database)/documents/miembros/$(request.auth.token.email.lower()));
+  }
+  ```
+  - `miembros` se lee desde la app y **solo se escribe desde la consola** (`allow write: if false`).
+  - Dar acceso a alguien nuevo = crear su usuario y añadir su email a `miembros`.
+  - Quien entre con un email que no está en `miembros` (también con Google) verá la app vacía.
+- **Probar siempre en el simulador** ("Zona de pruebas de reglas") **antes de publicar**: un email permitido → Permitido; uno inventado → Denegado; escribir en `miembros` → Denegado. Si algo va mal, el historial de la izquierda permite volver atrás.
+- Guardar una copia de las reglas en el repo (`firestore.rules`) aunque se publiquen a mano.
+
+### Consola de Firestore: trampas
+
+- Al añadir un campo, **la casilla de arriba es el nombre del campo** y el valor va en la caja de abajo. Es fácil escribir el valor ("David") como nombre del campo: entonces la app no encuentra `nombre`. Un campo mal nombrado no se renombra: se borra y se crea otro.
+- No existe el tipo "number": los enteros son **int64/integer**, y los decimales, **double**. Para céntimos, entero.
+- Un campo guardado como `null` cambia de tipo con el lápiz ✏️ de ese campo.
+
+### Entrar con Google (Credential Manager)
+
+1. **Huella SHA-1 del certificado de depuración:** `.\gradlew.bat :app:signingReport`.
+   - `keytool -list -v` **falla en Windows en español** (`MissingFormatArgumentException`), y ni `-J-Duser.language=en` lo arregla. Usar `signingReport`.
+   - La huella no es secreta. El certificado de publicación tendrá otra huella, que también habrá que añadir.
+2. Consola: Configuración del proyecto → Tus apps → **Agregar huella digital** (SHA-1 y SHA-256).
+3. Authentication → Método de acceso → **Google → Habilitar**. Pide un **nombre público del proyecto**: poner uno reconocible ("Family Events"), porque es lo que sale en la ventana de elegir cuenta. Si no, saldrá `project-809…`.
+4. **Volver a descargar `google-services.json`**: el nuevo trae los `oauth_client` (tipo 1 = Android con la huella, tipo 3 = Web). El plugin genera `R.string.default_web_client_id` a partir del tipo 3.
+5. Librerías: `androidx.credentials:credentials` + `credentials-play-services-auth` + `com.google.android.libraries.identity.googleid:googleid`.
+6. Código:
+   - `GetSignInWithGoogleOption.Builder(webClientId)` → `CredentialManager.create(activity).getCredential(activity, peticion)`.
+   - Comprobar que es `CustomCredential` del tipo `TYPE_GOOGLE_ID_TOKEN_CREDENTIAL` → `GoogleIdTokenCredential.createFrom(data).idToken`.
+   - Después, `auth.signInWithCredential(GoogleAuthProvider.getCredential(idToken, null))`.
+   - El `Context` tiene que ser la **Activity** (`LocalContext.current`). Se pasa a la función, no se guarda en el ViewModel.
+   - `GetCredentialCancellationException` (el usuario cerró la hoja) → sin mensaje de error. `NoCredentialException` → "No hay cuentas de Google en este dispositivo".
+   - Al salir: `auth.signOut()` + `clearCredentialState(...)`, para poder elegir otra cuenta.
+7. Si el email de Google coincide con un usuario de email y contraseña, Firebase los enlaza: es el mismo usuario.
+8. **El emulador necesita una cuenta de Google** (Ajustes → Contraseñas y cuentas).
+9. Tras tocar archivos de Gradle, Android Studio muestra "Gradle files have changed…": pulsar **Sync Now**.
+
+---
+
+## 2f. Patrones Kotlin y Compose (etapa 4)
+
+*Skill candidata: patrones Kotlin/Compose con datos en tiempo real*
+
+### Corrutinas
+
+- `.await()` convierte una `Task` de Firebase en una llamada `suspend`: el código se lee de arriba abajo, sin listeners.
+- En un `catch (e: Exception)` hay que **volver a lanzar `CancellationException`** (con un `catch` antes del general). Si no, una corrutina cancelada se trata como un error.
+- `viewModelScope.launch { }` lanza el trabajo y lo cancela solo cuando el ViewModel muere.
+- `LaunchedEffect(clave) { }` ejecuta código cuando cambia la clave. Por ejemplo, navegar cuando `logueado` pasa a true.
+- Lógica común en una función que recibe una lambda `suspend` (`intentarEntrar { ... }`): el equivalente en Java sería un *template method*.
+
+### Datos en tiempo real con Flow
+
+- **`callbackFlow` + `awaitClose`** convierte un listener (`addSnapshotListener`, `AuthStateListener`) en un `Flow`:
+  ```kotlin
+  fun observar(): Flow<List<X>> = callbackFlow {
+      val registro = coleccion.addSnapshotListener { snap, error ->
+          if (error != null) { close(error); return@addSnapshotListener }
+          trySend(snap!!.documents.map { ... })
+      }
+      awaitClose { registro.remove() } // al dejar de escuchar, se quita el listener
+  }
+  ```
+- **`flatMapLatest`** sobre el usuario: con sesión se escucha Firestore; sin sesión, `flowOf(emptyList())`. Al cerrar sesión se deja de escuchar solo. Necesita `@OptIn(ExperimentalCoroutinesApi::class)`.
+- **`.catch { emit(valorPorDefecto) }`** en cada Flow de Firestore. Un error de permisos en un Flow sin `catch` **cierra la app**.
+- `stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), inicial)` convierte el Flow en `StateFlow`. Los 5 segundos evitan reconectar al girar el móvil.
+- En Compose: `flow.collectAsState(initial = null)`. `null` significa "cargando" y muestra la ruedita.
+- Un Flow creado dentro de un composable se envuelve en `remember(id) { ... }`, para no crear uno nuevo en cada repintado.
+- La pantalla de detalle busca el evento en la lista observada, no en una copia. Así se actualiza sola si otra persona lo edita.
+
+### Escrituras
+
+- **`db.batch()`**: varias escrituras atómicas (crear el evento y sus fichas; añadir y borrar días). O se hacen todas, o ninguna.
+- **Guardar solo lo que cambió.** `update("cena", mapa)` de un único campo, para no pisar lo que otra persona edita a la vez. Con `data class`, comparar es simplemente `nuevo != original`.
+- `FieldValue.serverTimestamp()` para `creadoEn`/`actualizadoEn`: la hora la pone el servidor, no el móvil.
+
+### Estado que sobrevive al girar el móvil
+
+- `rememberSaveable` solo sabe guardar tipos simples. Para listas o clases propias:
+  - `Saver(save = { lista → ArrayList<String> }, restore = { ... })`.
+  - O, más corto, `listSaver(save = { listOf(a, b, c) }, restore = { X(it[0], it[1], it[2]) })`.
+- `rememberSaveable(stateSaver = MiSaver) { mutableStateOf(...) }` para un `MutableState` de una clase propia.
+
+### Calendarios y fechas
+
+- `DateRangePicker` para elegir varios días seguidos. Se generan los días con `generateSequence(inicio) { it.plusDays(1) }.takeWhile { it <= fin }`.
+- **Calendarios en español:** el `title` y el `headline` por defecto salen en el idioma del sistema. Se pasan unos propios ("Elige los días", "Toca el primer día") y `showModeToggle = false` para quitar el modo teclado.
+- **Resumen de días honesto:** "4 – 30 de diciembre" engaña si el 4 es un día suelto. Se agrupan los días seguidos en tramos: "4 y 27 – 30 de diciembre de 2026 · 5 días".
+- Fechas con el día de la semana: `DateTimeFormatter.ofPattern("dd/MM/yy EEEE", Locale.forLanguageTag("es-ES"))` + `uppercase()` → "13/12/26 DOMINGO".
+
+### Dinero
+
+- Céntimos `Long` → texto: `BigDecimal.valueOf(centimos, 2)` y un `DecimalFormat("#,##0.00")` con símbolos `es-ES` → "1.234,56 €". El patrón es fijo para que salga igual en todos los móviles.
+- Texto escrito → céntimos: validar con una regex (`\d{1,7}([.,]\d{1,2})?`), cambiar la coma por un punto, `BigDecimal(...).movePointRight(2).longValueExact()`.
+- El precio se edita como **texto** y se convierte al guardar. Si no, no se podría escribir "12," a medias.
+- **Prueba de ida y vuelta:** `precioACentimos(x.aTextoEditable()) == x` para varios valores.
+
+### Interfaz
+
+- **Desplegable:** `ExposedDropdownMenuBox` + `OutlinedTextField(readOnly = true)` con `Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)` + `ExposedDropdownMenu`. Se muestra el nombre y se guarda el email.
+- **Barra superior reutilizable** con un parámetro de interfaz: `fun ConBarraVolver(titulo, onVolver, contenido: @Composable (Modifier) -> Unit)`.
+  - Al contenido se le pasa `Modifier.weight(1f)`.
+  - `TopAppBar(windowInsets = WindowInsets(0))` si ya hay un `Scaffold` que deja hueco para la barra de estado.
+- **Iconos:** Material 3 1.4 **ya no incluye `material-icons`**. En lugar de añadir esa librería, se crea un vector en `res/drawable` (con `android:autoMirrored="true"` para las flechas) y se usa `Icon(painterResource(R.drawable.x), ...)`.
+- Si una pantalla no tiene flecha, solo se sale con el Atrás de Android. Los usuarios no lo encuentran: poner siempre flecha en las pantallas secundarias.
+
+---
+
 ## 3. Integrar Claude en el proyecto
 
 *Skill candidata: arrancar proyecto Android, o una skill de metodología*
@@ -330,6 +476,9 @@ Claude lo lee automáticamente al trabajar en esa carpeta. Debe incluir:
 - **Aprender Kotlin desde Java.** Si ya se domina Java, explicar cada pieza nueva comparándola con su equivalente en Java. Lo realmente nuevo es Jetpack Compose, no Kotlin.
 - **Repartir las tareas.** Claude prepara comandos, comprueba el entorno y revisa resultados. Las licencias, los inicios de sesión y las decisiones son de la persona.
 - **Anotar los aprendizajes mientras se trabaja**, no al final, y convertirlos en skills al cerrar cada etapa.
+- **Ver el emulador sin captura.** Si la persona pregunta por algo de la pantalla y no llega la imagen, Claude puede capturar el emulador: `adb exec-out screencap -p > pantalla.png` (`adb` está en `%LOCALAPPDATA%\Android\Sdk\platform-tools`). Para ver errores: `adb logcat -d`, filtrando por `Firestore` o `PERMISSION_DENIED`, y ocultando los emails.
+- **Commits intermedios en la rama de la etapa**, uno por paso probado. Así se puede volver atrás y el historial cuenta cómo se construyó.
+- **Hablar siempre en el idioma de la persona**, también en los resúmenes largos.
 
 ---
 

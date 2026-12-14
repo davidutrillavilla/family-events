@@ -13,10 +13,28 @@ App Android para móvil para gestionar eventos familiares. Es el primer proyecto
 
 ## Qué es la app
 
-- La usan **tres personas**: David y sus dos hermanas, que organizan los eventos familiares. Los tres comparten los mismos eventos.
-- Flujo: al abrir la app, **pantalla de login**. Tras entrar, **lista de eventos** creados.
-- Autenticación y datos: **Firebase** (Authentication + Firestore), para que los tres vean y editen los mismos eventos. Se conecta en la etapa 4; antes, login con validación de prueba.
-- Tipos de login: **email y contraseña** desde la etapa 2; **"Entrar con Google"** se añade en la etapa 4. La app acabará teniendo los dos.
+- La usan **tres personas**: David y sus dos hermanas, que organizan los eventos familiares. Los tres comparten los mismos eventos, en tiempo real.
+- Flujo: **login** → **lista de eventos** → **detalle del evento** (un día por tarjeta, con totales) → **ficha del día** (vermú, comida y cena). Desde el detalle, **Editar** abre el formulario del evento (título, descripción y días).
+- Un evento tiene **varios días** (sueltos o seguidos, máximo 31). Cada día es una **ficha** con vermú, comida y cena; cada uno tiene descripción, encargado (uno de los miembros) y precio total.
+- Login con **email y contraseña** o **"Entrar con Google"** (Credential Manager). Los usuarios se crean en la consola de Firebase: no hay registro público.
+
+## Firebase
+
+- Proyecto **`family-events-56ac6`** (plan Spark). `app/google-services.json` incluye los clientes OAuth de Google.
+- Firestore en `europe-southwest1` (Madrid). Modelo:
+  - `eventos/{id}`: `titulo`, `descripcion`, `fechaInicio`, `fechaFin`, `dias` (fechas ISO), `creadoPor/En` y `actualizadoPor/En`.
+  - `eventos/{id}/fichas/{fecha ISO}`: mapas `vermu`, `comida` y `cena`, cada uno con `descripcion`, `encargado` (email) y `precioCentimos` (entero).
+  - `miembros/{email en minúsculas}`: campo `nombre`. Es la **lista de acceso**, y solo se edita desde la consola.
+- **Reglas de seguridad:** solo leen y escriben los emails que están en `miembros`. La copia está en `firestore.rules`; si cambian, se pegan y publican a mano en la consola, probándolas antes en el simulador.
+- Huella SHA-1 registrada: la del certificado de **depuración**. Para publicar habrá que añadir la del certificado de publicación.
+- Las acciones en la consola (usuarios, reglas, proveedores) las hace David; Claude le guía.
+
+## Estructura del código
+
+- `model/Evento.kt`: `Evento`, `FichaFecha`, `Servicio`, `TipoServicio`.
+- `data/`: `EventosRepository` (Firestore y Auth, con `callbackFlow`) y `MiembrosRepository`.
+- `ui/`: ViewModels (`AuthViewModel`, `EventosViewModel`), pantallas (`LoginScreen`, `EventListScreen`, `DetalleEventoScreen`, `FichaScreen`, `EventFormScreen`), `FamilyEventsNavHost` (rutas), `BarraVolver`, y los ayudantes `Fechas.kt` y `Dinero.kt`.
+- Pruebas unitarias en `app/src/test` (`FechasTest`, `DineroTest`).
 
 ## Plan por etapas
 
@@ -24,7 +42,7 @@ App Android para móvil para gestionar eventos familiares. Es el primer proyecto
 1. ✅ Lista de eventos de prueba (`model/Evento.kt`, `ui/EventListScreen.kt`)
 2. ✅ Pantalla de login y navegación login → lista (validación de prueba)
 3. ✅ Crear y editar eventos (formulario, ViewModel, estado)
-4. Firebase: login real (email/contraseña + Google) y eventos compartidos en la nube
+4. ✅ Firebase: login real (email/contraseña + Google), eventos de varios días con fichas, compartidos en la nube y protegidos con reglas
 5. Recordatorios (notificaciones)
 
 Cada etapa se hace en su propia rama (`etapa-N-...`) y se fusiona en `main` cuando funciona.
@@ -34,7 +52,9 @@ Cada etapa se hace en su propia rama (`etapa-N-...`) y se fusiona en `main` cuan
 - **Por partes y con supervisión.** David quiere supervisar todo. Propón un paso pequeño, explícalo, hazlo cuando lo apruebe, enséñale el resultado y pregunta antes de seguir. Nunca desarrolles varias cosas por tu cuenta.
 - **Idioma:** habla con David en español.
 - **Kotlin explicado desde Java.** David domina Java pero nunca ha usado Kotlin ni Compose. Explica el código nuevo comparándolo con su equivalente en Java. No expliques conceptos básicos de programación.
-- **Versiones.** Prefiere las versiones que fija la plantilla oficial y el catálogo `gradle/libs.versions.toml`. No inventes números de versión.
+- **Versiones.** Prefiere las versiones que fija la plantilla oficial y el catálogo `gradle/libs.versions.toml`. No inventes números de versión: consúltalas en Google Maven o Maven Central.
+- **Compilar y probar:** con `JAVA_HOME` apuntando al `jbr` de Android Studio, ejecuta `.\gradlew.bat assembleDebug testDebugUnitTest`.
+- **Privacidad:** no pidas ni muestres contraseñas ni la clave de API de `google-services.json`, y oculta los emails cuando leas los registros del emulador.
 
 ## Aprendizajes para skills
 
