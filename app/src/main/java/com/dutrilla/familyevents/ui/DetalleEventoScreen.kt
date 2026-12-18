@@ -20,6 +20,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -30,8 +33,13 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -62,11 +70,25 @@ fun DetalleEventoScreen(
     onEditar: () -> Unit,
     onFichaClick: (fecha: LocalDate) -> Unit,
     onVolver: () -> Unit,
+    onBorrar: () -> Unit,
     modifier: Modifier = Modifier,
     hoy: LocalDate = LocalDate.now()
 ) {
     // Cálculo rápido (pocos datos): se rehace en cada repintado, sin remember
     val cuentas = fichas?.let { calcularCuentas(it, nombres) }
+    // rememberSaveable: si giras el móvil con el diálogo abierto, sigue abierto
+    var confirmarBorrado by rememberSaveable { mutableStateOf(false) }
+
+    if (confirmarBorrado) {
+        DialogoBorrar(
+            evento = evento,
+            onConfirmar = {
+                confirmarBorrado = false
+                onBorrar()
+            },
+            onCancelar = { confirmarBorrado = false }
+        )
+    }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -75,7 +97,7 @@ fun DetalleEventoScreen(
     ) {
         item(key = "cabecera") {
             Column {
-                Cabecera(evento, hoy, onVolver, onEditar)
+                Cabecera(evento, hoy, onVolver, onEditar, onBorrar = { confirmarBorrado = true })
                 Box(Modifier.solapar(SOLAPE).padding(horizontal = 16.dp)) {
                     TarjetaCifras(evento, fichas, cuentas)
                 }
@@ -111,10 +133,43 @@ fun DetalleEventoScreen(
     }
 }
 
+// ---------------------------------------------------------------- Borrar
+
+/** Pide confirmación antes de borrar: explica qué se pierde y que no se puede deshacer. */
+@Composable
+private fun DialogoBorrar(evento: Evento, onConfirmar: () -> Unit, onCancelar: () -> Unit) {
+    val dias = evento.diasDelEvento().size
+    val queSeBorra = if (dias == 1) "su día" else "sus $dias días"
+    AlertDialog(
+        onDismissRequest = onCancelar,
+        icon = { Icon(painterResource(R.drawable.ic_papelera), contentDescription = null) },
+        title = { Text("¿Borrar «${evento.titulo}»?") },
+        text = {
+            Text("Se borrarán también $queSeBorra con todo lo organizado y las cuentas. No se puede deshacer.")
+        },
+        confirmButton = {
+            Button(
+                onClick = onConfirmar,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.error,
+                    contentColor = MaterialTheme.colorScheme.onError
+                )
+            ) { Text("Borrar") }
+        },
+        dismissButton = { TextButton(onClick = onCancelar) { Text("Cancelar") } }
+    )
+}
+
 // ---------------------------------------------------------------- Cabecera y cifras
 
 @Composable
-private fun Cabecera(evento: Evento, hoy: LocalDate, onVolver: () -> Unit, onEditar: () -> Unit) {
+private fun Cabecera(
+    evento: Evento,
+    hoy: LocalDate,
+    onVolver: () -> Unit,
+    onEditar: () -> Unit,
+    onBorrar: () -> Unit
+) {
     val colores = MaterialTheme.colorScheme
     val texto = colores.onPrimary
     Column(
@@ -140,6 +195,18 @@ private fun Cabecera(evento: Evento, hoy: LocalDate, onVolver: () -> Unit, onEdi
                 Icon(painterResource(R.drawable.ic_editar), contentDescription = null, tint = texto, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
                 Text("Editar", style = MaterialTheme.typography.labelLarge, color = texto)
+            }
+            Spacer(Modifier.width(8.dp))
+            // Papelera: solo pide confirmación; el borrado real lo hace el diálogo
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(texto.copy(alpha = 0.18f))
+                    .clickable(onClick = onBorrar)
+            ) {
+                Icon(painterResource(R.drawable.ic_papelera), contentDescription = "Borrar evento", tint = texto, modifier = Modifier.size(20.dp))
             }
         }
         Column(Modifier.padding(start = 16.dp, top = 12.dp)) {
@@ -455,6 +522,7 @@ fun DetalleEventoScreenPreview() {
             fichas = fichas,
             nombres = mapOf("david@ejemplo.com" to "David", "ana@ejemplo.com" to "Ana", "laura@ejemplo.com" to "Laura"),
             onEditar = {},
+            onBorrar = {},
             onFichaClick = {},
             onVolver = {},
             hoy = LocalDate.of(2026, 8, 4)

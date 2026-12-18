@@ -28,7 +28,17 @@ App Android para móvil para gestionar eventos familiares. Es el primer proyecto
   - `eventos/{id}/fichas/{fecha ISO}`: mapas `vermu`, `comida` y `cena`, cada uno con `descripcion`, `encargado` (email) y `precioCentimos` (entero).
   - `miembros/{email en minúsculas}`: campo `nombre`. Es la **lista de acceso**, y solo se edita desde la consola.
 - **Reglas de seguridad:** solo leen y escriben los emails que están en `miembros`. La copia está en `firestore.rules`; si cambian, se pegan y publican a mano en la consola, probándolas antes en el simulador.
-- Huella SHA-1 registrada: la del certificado de **depuración**. Para publicar habrá que añadir la del certificado de publicación.
+- Huellas registradas: la de **depuración** (`4A:5A:96:…`) y la de **publicación** (`7A:08:97:25:…`). Cada una tiene su cliente OAuth de Android en Google Cloud → Credenciales. El de publicación se creó a mano, porque Firebase no lo creó.
+
+## Publicar una versión nueva (Firebase App Distribution)
+
+- La clave de publicación está en `%USERPROFILE%\claves-android\family-events-release.jks` (alias `family-events`). Las contraseñas están en `keystore.properties`, que está en `.gitignore`. **Nunca leas ni muestres ese archivo**: como mucho, comprueba si las líneas están rellenas.
+- Pasos:
+  1. Subir `versionCode` (+1) y `versionName` en `app/build.gradle.kts`.
+  2. Ejecutar `gradlew assembleRelease`: R8 está activado.
+  3. David arrastra `app/build/outputs/apk/release/app-release.apk` a App Distribution, añade los testers y las notas, y pulsa Distribuir.
+  4. Se actualiza desde App Tester en el móvil.
+- Testers: de momento solo David. Sus hermanas se añadirán al grupo cuando él lo decida.
 - Las acciones en la consola (usuarios, reglas, proveedores) las hace David; Claude le guía.
 
 ## Estructura del código
@@ -48,7 +58,7 @@ App Android para móvil para gestionar eventos familiares. Es el primer proyecto
 4. ✅ Firebase: login real (email/contraseña + Google), eventos de varios días con fichas, compartidos en la nube y protegidos con reglas
 5. Recordatorios (notificaciones)
 
-Además de las etapas: ✅ cuentas del evento y ✅ rediseño visual (rama `cuentas-del-evento`).
+Además de las etapas: ✅ cuentas del evento, ✅ rediseño visual, ✅ versión firmada y App Distribution, y ✅ borrar eventos (versión 1.1, desde el detalle y con confirmación).
 
 Cada etapa o mejora se hace en su propia rama y se fusiona en `main` cuando funciona. El repositorio tiene remoto en GitHub (`origin`): se sube solo cuando David lo pide.
 

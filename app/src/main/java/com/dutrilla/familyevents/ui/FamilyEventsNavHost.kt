@@ -104,7 +104,13 @@ fun FamilyEventsNavHost(modifier: Modifier = Modifier) {
                     nombres = nombres,
                     onEditar = { navController.navigate("$RUTA_EVENTO?$ARG_ID=$id") },
                     onFichaClick = { fecha -> navController.navigate("$RUTA_FICHA/$id/$fecha") },
-                    onVolver = { navController.popBackStack() }
+                    onVolver = { navController.popBackStack() },
+                    // Primero se vuelve a la lista y luego se borra: así el detalle no se
+                    // queda mostrando un evento que ya no existe
+                    onBorrar = {
+                        navController.popBackStack()
+                        viewModel.borrar(id)
+                    }
                 )
             }
         }

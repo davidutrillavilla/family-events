@@ -81,6 +81,10 @@ class EventosViewModel(
     fun actualizar(idEvento: String, titulo: String, descripcion: String?, fechas: List<LocalDate>) =
         guardar { repositorio.actualizarEvento(idEvento, titulo, descripcion, fechas) }
 
+    /** Borra el evento y todos sus días. */
+    fun borrar(idEvento: String) =
+        guardar(mensajeError = "No se pudo borrar el evento") { repositorio.borrarEvento(idEvento) }
+
     /** Guarda en una ficha solo los servicios que han cambiado (cada uno por separado). */
     fun guardarServicios(idEvento: String, fecha: LocalDate, cambios: Map<TipoServicio, Servicio>) =
         guardar {
@@ -90,14 +94,17 @@ class EventosViewModel(
         }
 
     /** Ejecuta una escritura en segundo plano y muestra un aviso si falla. */
-    private fun guardar(operacion: suspend () -> Unit) {
+    private fun guardar(
+        mensajeError: String = "No se pudo guardar el evento",
+        operacion: suspend () -> Unit
+    ) {
         viewModelScope.launch {
             try {
                 operacion()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _error.value = "No se pudo guardar el evento"
+                _error.value = mensajeError
             }
         }
     }

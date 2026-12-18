@@ -491,6 +491,48 @@ Si se quedó `com.example`:
 
 ---
 
+## 2h. Publicar con Firebase App Distribution y borrar eventos
+
+*Skills candidatas: publicar una app Android a probadores sin Google Play; borrar documentos con subcolecciones en Firestore*
+
+### Firma de publicación
+
+- La **clave de firma** (`.jks`) es el "DNI" de la app. Todas las versiones deben firmarse con la misma clave; si se pierde, hay que desinstalar y volver a instalar. Se guarda fuera del proyecto (`%USERPROFILE%\claves-android`) y con una copia de seguridad.
+- La crea la persona con `keytool -genkeypair ... -alias <alias> -keyalg RSA -keysize 2048 -validity 10000`. La contraseña la escribe ella en la terminal: **Claude no la ve nunca**.
+- En PowerShell, la opción `-J-Duser.language=en` hay que ponerla **entre comillas simples**, porque si no la parte por el punto. Con `keytool` en español falla (`MissingFormatArgumentException`).
+- Las contraseñas van en `keystore.properties`, en la raíz del proyecto, y ese archivo va en `.gitignore` junto con `*.jks`. `build.gradle.kts` lo lee con `java.util.Properties`. Si no existe, la versión release sale sin firmar y no da error.
+- Para comprobar que las contraseñas están rellenas sin leerlas: un `-match` en PowerShell que diga solo "rellena" o "VACÍA".
+- La vista "Android" de Android Studio no muestra los archivos de la raíz: se abren con `notepad` o cambiando la vista a "Project".
+- La huella se saca con `gradlew :app:signingReport`, en la variante `release`. Para comprobar con qué clave está firmado un APK: `apksigner verify --print-certs`.
+
+### Entrar con Google en la versión firmada
+
+- Hay que añadir la SHA-1 y la SHA-256 de la clave de publicación en Firebase, sin borrar la de depuración.
+- **Trampa:** añadir la huella en Firebase **no creó** el cliente OAuth de Android. Hubo que crearlo a mano en Google Cloud → Credenciales → ID de cliente de OAuth → Android, con el paquete y la SHA-1. Después hay que esperar unos minutos.
+- **Síntoma:** eliges la cuenta y no pasa nada. Credential Manager devuelve `GetCredentialCancellationException` (*"[16] Account reauth failed"*), el mismo error que cuando el usuario cierra la hoja, y la app lo trataba como una cancelación y no mostraba nada.
+
+### R8 y la versión release
+
+- R8 (`optimization { enable = true }`) elimina el código que no se usa, acorta los nombres y optimiza, igual que ProGuard en Java. El APK pasó de 20,6 MB (depuración) a 6,9 MB.
+- Hay que probar la versión release en un dispositivo real, porque R8 puede romper librerías que usan reflexión. En este caso no hizo falta ninguna regla.
+
+### App Distribution
+
+- Ciclo: compilar con `assembleRelease`, arrastrar el APK a la consola (App Distribution → Versiones), añadir los testers y las notas, y pulsar **Distribuir**. El tester recibe un email, instala **App Tester** y desde ahí instala la app, permitiendo "orígenes desconocidos" y aceptando el aviso de Play Protect.
+- **Cada versión nueva necesita un `versionCode` mayor.** Se instala encima de la anterior y se conserva la sesión, porque la firma es la misma.
+- Probarlo primero con uno mismo como único tester antes de invitar a nadie.
+- La consola nueva de Firebase tiene el menú plegado: es más fácil dar el enlace directo (`console.firebase.google.com/project/<id>/appdistribution`) o usar la lupa.
+- La pestaña "Testers y grupos" puede no aparecer al principio: los testers se pueden añadir al distribuir la versión.
+
+### Borrar en Firestore
+
+- **Firestore no borra en cascada.** Al borrar un documento, sus subcolecciones quedan huérfanas. Hay que leer los documentos hijos y borrarlos con el padre en un **lote** (`batch`): todo o nada.
+- En la navegación, primero se vuelve atrás (`popBackStack`) y luego se borra, para que la pantalla no se quede mostrando algo que ya no existe.
+- Pedir confirmación con `AlertDialog` explicando qué se pierde y que no se puede deshacer. El botón de confirmar va en rojo, con `colorScheme.error`. El diálogo se muestra **mientras** una variable de estado valga `true`, que se guarda con `rememberSaveable`.
+- Un parámetro con valor por defecto (`mensajeError: String = "..."`) sustituye a una sobrecarga de método de Java.
+
+---
+
 ## 3. Integrar Claude en el proyecto
 
 *Skill candidata: arrancar proyecto Android, o una skill de metodología*

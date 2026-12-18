@@ -103,6 +103,18 @@ class EventosRepository(
         lote.commit().await()
     }
 
+    /**
+     * Borra el evento con todas sus fichas, todo o nada (batch).
+     * Firestore NO borra en cascada: si solo se borrara el evento, sus fichas quedarían huérfanas.
+     */
+    suspend fun borrarEvento(idEvento: String) {
+        val fichas = fichasDe(idEvento).get().await().documents
+        val lote = db.batch()
+        fichas.forEach { lote.delete(it.reference) }
+        lote.delete(eventos.document(idEvento))
+        lote.commit().await()
+    }
+
     // ---------- Fichas ----------
 
     /** Fichas de un evento ordenadas por fecha, en tiempo real. */
