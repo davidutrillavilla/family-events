@@ -139,6 +139,7 @@ fun FamilyEventsNavHost(modifier: Modifier = Modifier) {
                     else -> FichaScreen(
                         ficha = ficha,
                         miembros = miembros,
+                        yo = authViewModel.emailActual(),
                         onGuardar = { cambios ->
                             viewModel.guardarServicios(id, fecha, cambios)
                             navController.popBackStack() // vuelve al detalle

@@ -24,31 +24,60 @@ data class FichaFecha(
     val fecha: LocalDate,
     val vermu: Servicio = Servicio(),
     val comida: Servicio = Servicio(),
-    val cena: Servicio = Servicio()
+    val cena: Servicio = Servicio(),
+    val otros: Servicio = Servicio()     // tarta, bebidas, regalos…: opcional
 ) {
     /** El servicio de un tipo: ficha.servicio(TipoServicio.CENA) == ficha.cena */
     fun servicio(tipo: TipoServicio): Servicio = when (tipo) {
         TipoServicio.VERMU -> vermu
         TipoServicio.COMIDA -> comida
         TipoServicio.CENA -> cena
+        TipoServicio.OTROS -> otros
     }
 
-    /** Suma de los precios de vermú, comida y cena (los vacíos cuentan 0). */
-    fun totalCentimos(): Long = TipoServicio.entries.sumOf { servicio(it).precioCentimos ?: 0L }
+    /** Suma de los precios de todos los servicios, "Otros" incluido (los vacíos cuentan 0). */
+    fun totalCentimos(): Long = TipoServicio.entries.sumOf { servicio(it).totalCentimos }
 }
 
-/** Vermú, comida o cena de una ficha: qué es, quién se encarga y cuánto cuesta en total. */
+/**
+ * Vermú, comida, cena u otros de una ficha: qué es y lo que ha pagado cada uno.
+ * Pueden pagar varias personas (p. ej. David la carne y Laura el vino).
+ */
 data class Servicio(
     val descripcion: String = "",
-    val encargado: String? = null,       // email de uno de los tres usuarios
-    val precioCentimos: Long? = null     // precio total en céntimos (nunca Double para dinero)
-)
+    val gastos: List<Gasto> = emptyList()
+) {
+    /** Precio del servicio: la suma de sus gastos. */
+    val totalCentimos: Long get() = gastos.sumOf { it.centimos }
 
-/** Los tres servicios de una ficha y el nombre de su campo en Firestore. */
-enum class TipoServicio(val campo: String, val nombre: String) {
+    fun estaVacio() = descripcion.isBlank() && gastos.isEmpty()
+}
+
+/**
+ * Lo que ha pagado una persona en un servicio.
+ * [email] null: no se sabe quién (solo en datos antiguos sin encargado); no entra en el reparto.
+ * Importe en céntimos: nunca Double para dinero.
+ */
+data class Gasto(val email: String?, val centimos: Long)
+
+/**
+ * Formato antiguo (un encargado y un precio total) → lista de gastos.
+ * Las fichas guardadas antes de los gastos se leen así: el encargado pagó todo el precio.
+ */
+fun gastosDelFormatoAntiguo(encargado: String?, precioCentimos: Long?): List<Gasto> =
+    if (precioCentimos == null || precioCentimos == 0L) emptyList()
+    else listOf(Gasto(encargado, precioCentimos))
+
+/**
+ * Los servicios de una ficha y el nombre de su campo en Firestore.
+ * [opcional]: no cuenta en el progreso "N de 3 organizados" y en el detalle
+ * solo se muestra si tiene algo. Sí entra en el total y en las cuentas.
+ */
+enum class TipoServicio(val campo: String, val nombre: String, val opcional: Boolean = false) {
     VERMU("vermu", "Vermú"),
     COMIDA("comida", "Comida"),
-    CENA("cena", "Cena")
+    CENA("cena", "Cena"),
+    OTROS("otros", "Otros", opcional = true)
 }
 
 /** Solo para las vistas previas (@Preview): la app lee los eventos de Firestore. */

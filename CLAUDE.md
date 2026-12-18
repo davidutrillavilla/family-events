@@ -14,18 +14,18 @@ App Android para móvil para gestionar eventos familiares. Es el primer proyecto
 ## Qué es la app
 
 - La usan **tres personas**: David y sus dos hermanas, que organizan los eventos familiares. Los tres comparten los mismos eventos, en tiempo real.
-- Flujo: **login** → **lista de eventos** → **detalle del evento** (un día por tarjeta, con totales) → **ficha del día** (vermú, comida y cena). Desde el detalle, **Editar** abre el formulario del evento (título, descripción y días).
-- Un evento tiene **varios días** (sueltos o seguidos, máximo 31). Cada día es una **ficha** con vermú, comida y cena; cada uno tiene descripción, encargado (uno de los miembros) y precio total.
+- Flujo: **login** → **lista de eventos** → **detalle del evento** (un día por tarjeta, con totales) → **ficha del día** (vermú, comida, cena y otros). Desde el detalle, **Editar** abre el formulario del evento (título, descripción y días).
+- Un evento tiene **varios días** (sueltos o seguidos, máximo 31). Cada día es una **ficha** con vermú, comida, cena y **otros** (tarta, bebidas, regalos…; es opcional: no cuenta en el progreso "N de 3 organizados" y en el detalle solo sale si tiene algo). Cada apartado tiene una descripción y una **lista de gastos** (quién ha pagado y cuánto): pueden pagar varias personas. Ya no hay "encargado".
 - Login con **email y contraseña** o **"Entrar con Google"** (Credential Manager). Los usuarios se crean en la consola de Firebase: no hay registro público.
-- **Cuentas del evento:** los gastos se reparten **a partes iguales entre todos los miembros**. Paga el encargado de cada servicio; si un servicio no tiene encargado de la familia, su precio sale en un aviso y no entra en el reparto. El detalle muestra el saldo de cada uno y quién paga a quién para quedar en paz.
-- **Diseño:** paleta propia **terracota** (`ui/theme`), sin color dinámico, con modo claro y oscuro. Las cabeceras usan un degradado terracota → mostaza con "confeti". Los colores de los servicios son mostaza para el vermú, terracota para la comida y oliva para la cena. Icono adaptativo propio, con una versión monocromo.
+- **Cuentas del evento:** los gastos se reparten **a partes iguales entre todos los miembros**. Cada persona ha pagado la suma de sus gastos; un gasto sin persona de la familia (solo en datos antiguos) sale en un aviso y no entra en el reparto. El detalle muestra el saldo de cada uno y quién paga a quién para quedar en paz.
+- **Diseño:** paleta propia **terracota** (`ui/theme`), sin color dinámico, con modo claro y oscuro. Las cabeceras usan un degradado terracota → mostaza con "confeti". Los colores de los servicios son mostaza para el vermú, terracota para la comida, oliva para la cena y oscuro (con un regalo) para otros. Icono adaptativo propio, con una versión monocromo.
 
 ## Firebase
 
 - Proyecto **`family-events-56ac6`** (plan Spark). `app/google-services.json` incluye los clientes OAuth de Google.
 - Firestore en `europe-southwest1` (Madrid). Modelo:
   - `eventos/{id}`: `titulo`, `descripcion`, `fechaInicio`, `fechaFin`, `dias` (fechas ISO), `creadoPor/En` y `actualizadoPor/En`.
-  - `eventos/{id}/fichas/{fecha ISO}`: mapas `vermu`, `comida` y `cena`, cada uno con `descripcion`, `encargado` (email) y `precioCentimos` (entero).
+  - `eventos/{id}/fichas/{fecha ISO}`: mapas `vermu`, `comida`, `cena` y `otros`, cada uno con `descripcion` y `gastos` (lista de `{email, centimos}`). Las fichas antiguas pueden no tener `otros`, o tener el formato antiguo `encargado` + `precioCentimos`: se leen como un gasto de esa persona (`gastosDelFormatoAntiguo`) y pasan al formato nuevo al guardar.
   - `miembros/{email en minúsculas}`: campo `nombre`. Es la **lista de acceso**, y solo se edita desde la consola.
 - **Reglas de seguridad:** solo leen y escriben los emails que están en `miembros`. La copia está en `firestore.rules`; si cambian, se pegan y publican a mano en la consola, probándolas antes en el simulador.
 - Huellas registradas: la de **depuración** (`4A:5A:96:…`) y la de **publicación** (`7A:08:97:25:…`). Cada una tiene su cliente OAuth de Android en Google Cloud → Credenciales. El de publicación se creó a mano, porque Firebase no lo creó.
@@ -38,16 +38,17 @@ App Android para móvil para gestionar eventos familiares. Es el primer proyecto
   2. Ejecutar `gradlew assembleRelease`: R8 está activado.
   3. David arrastra `app/build/outputs/apk/release/app-release.apk` a App Distribution, añade los testers y las notas, y pulsa Distribuir.
   4. Se actualiza desde App Tester en el móvil.
-- Testers: de momento solo David. Sus hermanas se añadirán al grupo cuando él lo decida.
+- Testers: David y sus dos hermanas. David prueba primero cada versión distribuyéndosela solo a él, y luego la reparte a ellas.
 - Las acciones en la consola (usuarios, reglas, proveedores) las hace David; Claude le guía.
 
 ## Estructura del código
 
-- `model/Evento.kt`: `Evento`, `FichaFecha`, `Servicio`, `TipoServicio`.
+- `model/Evento.kt`: `Evento`, `FichaFecha`, `Servicio`, `Gasto`, `TipoServicio`.
 - `data/`: `EventosRepository` (Firestore y Auth, con `callbackFlow`) y `MiembrosRepository`.
 - `ui/`: ViewModels (`AuthViewModel`, `EventosViewModel`), pantallas (`LoginScreen`, `EventListScreen`, `DetalleEventoScreen`, `FichaScreen`, `EventFormScreen`), `FamilyEventsNavHost` (rutas), `BarraVolver`, `Componentes.kt` (piezas visuales compartidas) y la lógica pura `Fechas.kt`, `Dinero.kt`, `Cuentas.kt` y `Cuando.kt` (cuenta atrás y agrupación).
 - `res/drawable`: iconos vectoriales propios (Material 3 1.4 ya no trae `material-icons`) y las capas del icono de la app.
 - Pruebas unitarias en `app/src/test` (`FechasTest`, `DineroTest`, `CuentasTest`, `CuandoTest`). La lógica nueva va en funciones puras con sus pruebas.
+- Los formularios largos llevan `imePadding()` antes de `verticalScroll` (con `enableEdgeToEdge` el teclado se dibuja encima).
 
 ## Plan por etapas
 
@@ -58,7 +59,7 @@ App Android para móvil para gestionar eventos familiares. Es el primer proyecto
 4. ✅ Firebase: login real (email/contraseña + Google), eventos de varios días con fichas, compartidos en la nube y protegidos con reglas
 5. Recordatorios (notificaciones)
 
-Además de las etapas: ✅ cuentas del evento, ✅ rediseño visual, ✅ versión firmada y App Distribution, y ✅ borrar eventos (versión 1.1, desde el detalle y con confirmación).
+Además de las etapas: ✅ cuentas del evento, ✅ rediseño visual, ✅ versión firmada y App Distribution, ✅ borrar eventos (1.1), y ✅ apartado "Otros", varios gastos por apartado y el teclado sin tapar campos (1.2).
 
 Cada etapa o mejora se hace en su propia rama y se fusiona en `main` cuando funciona. El repositorio tiene remoto en GitHub (`origin`): se sube solo cuando David lo pide.
 

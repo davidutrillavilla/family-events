@@ -21,7 +21,7 @@ data class Transferencia(val de: String, val para: String, val centimos: Long)
 
 /** Resultado del reparto a partes iguales de un evento. */
 data class Cuentas(
-    val total: Long,                  // lo que se reparte (solo servicios con encargado de la familia)
+    val total: Long,                  // lo que se reparte (solo gastos pagados por alguien de la familia)
     val saldos: List<SaldoMiembro>,   // en el orden de "miembros"
     val transferencias: List<Transferencia>,
     val sinEncargado: Long            // precios que no se pueden atribuir a nadie de la familia
@@ -29,10 +29,10 @@ data class Cuentas(
 
 /**
  * Reparte a partes iguales entre todos los [miembros] (email → nombre) lo que ha pagado
- * cada encargado en las [fichas], y calcula las transferencias para quedar en paz.
+ * cada uno en las [fichas] (la suma de sus gastos), y calcula las transferencias para quedar en paz.
  *
- * - Paga el encargado del servicio. Si no tiene encargado, o no está en [miembros],
- *   su precio va a [Cuentas.sinEncargado] y no entra en el reparto.
+ * - Un servicio puede tener gastos de varias personas. Un gasto sin persona (datos antiguos)
+ *   o de alguien que no está en [miembros] va a [Cuentas.sinEncargado] y no entra en el reparto.
  * - Si no sale exacto, el céntimo sobrante va a los primeros miembros (100 € → 33,34 / 33,33 / 33,33).
  * - Devuelve null si no hay nada que repartir ni avisar, o si aún no se conocen los miembros.
  * Función pura: no usa Firebase ni Compose, así se puede probar con pruebas unitarias.
@@ -44,13 +44,13 @@ fun calcularCuentas(fichas: List<FichaFecha>, miembros: Map<String, String>): Cu
     var sinEncargado = 0L
     for (ficha in fichas) {
         for (tipo in TipoServicio.entries) {
-            val servicio = ficha.servicio(tipo)
-            val precio = servicio.precioCentimos ?: continue
-            val email = servicio.encargado?.lowercase()
-            if (email != null && email in miembros) {
-                pagado[email] = (pagado[email] ?: 0L) + precio
-            } else {
-                sinEncargado += precio
+            for (gasto in ficha.servicio(tipo).gastos) {
+                val email = gasto.email?.lowercase()
+                if (email != null && email in miembros) {
+                    pagado[email] = (pagado[email] ?: 0L) + gasto.centimos
+                } else {
+                    sinEncargado += gasto.centimos
+                }
             }
         }
     }

@@ -2,8 +2,10 @@ package com.dutrilla.familyevents.data
 
 import com.dutrilla.familyevents.model.Evento
 import com.dutrilla.familyevents.model.FichaFecha
+import com.dutrilla.familyevents.model.Gasto
 import com.dutrilla.familyevents.model.Servicio
 import com.dutrilla.familyevents.model.TipoServicio
+import com.dutrilla.familyevents.model.gastosDelFormatoAntiguo
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.firestore.DocumentSnapshot
@@ -25,9 +27,12 @@ import java.time.LocalDate
  *   creadoPor / creadoEn, actualizadoPor / actualizadoEn
  *
  * eventos/{idEvento}/fichas/{fecha ISO}       ← un documento por día; el id es la fecha
- *   vermu   { descripcion, encargado, precioCentimos }
+ *   vermu   { descripcion, gastos: [ { email, centimos }, ... ] }
  *   comida  { ... }
  *   cena    { ... }
+ *   otros   { ... }   (no existe en fichas anteriores a "Otros")
+ *   Formato antiguo, aún legible: { descripcion, encargado, precioCentimos }.
+ *   Al guardar un servicio se reescribe entero, así que pasa al formato nuevo.
  *
  * Las fechas van como texto ISO: ordenan bien y no tienen problemas de zona horaria,
  * porque un día del evento es un día, no un instante.
@@ -166,8 +171,7 @@ class EventosRepository(
 
     private fun Servicio.aMapa() = mapOf(
         "descripcion" to descripcion,
-        "encargado" to encargado,
-        "precioCentimos" to precioCentimos
+        "gastos" to gastos.map { mapOf("email" to it.email, "centimos" to it.centimos) }
     )
 
     /** Documento → Evento; si le faltan datos o tiene el formato antiguo, se ignora (null). */
@@ -188,15 +192,25 @@ class EventosRepository(
             fecha = fecha,
             vermu = aServicio(TipoServicio.VERMU),
             comida = aServicio(TipoServicio.COMIDA),
-            cena = aServicio(TipoServicio.CENA)
+            cena = aServicio(TipoServicio.CENA),
+            // Las fichas anteriores a "Otros" no tienen el campo: sale vacío
+            otros = aServicio(TipoServicio.OTROS)
         )
     }
 
-    private fun DocumentSnapshot.aServicio(tipo: TipoServicio) = Servicio(
-        descripcion = getString("${tipo.campo}.descripcion") ?: "",
-        encargado = getString("${tipo.campo}.encargado"),
-        precioCentimos = getLong("${tipo.campo}.precioCentimos")
-    )
+    private fun DocumentSnapshot.aServicio(tipo: TipoServicio): Servicio {
+        val campo = tipo.campo
+        // Firestore devuelve la lista como List<Map<String, Any?>> y los números como Long
+        val gastos = (get("$campo.gastos") as? List<*>)
+            ?.mapNotNull { elemento ->
+                val mapa = elemento as? Map<*, *> ?: return@mapNotNull null
+                val centimos = (mapa["centimos"] as? Number)?.toLong() ?: return@mapNotNull null
+                Gasto(mapa["email"] as? String, centimos)
+            }
+            // Sin lista de gastos: ficha del formato antiguo (encargado + precio total)
+            ?: gastosDelFormatoAntiguo(getString("$campo.encargado"), getLong("$campo.precioCentimos"))
+        return Servicio(getString("$campo.descripcion") ?: "", gastos)
+    }
 
     private fun String.aFecha(): LocalDate? = runCatching { LocalDate.parse(this) }.getOrNull()
 

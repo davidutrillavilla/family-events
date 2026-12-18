@@ -533,6 +533,42 @@ Si se quedó `com.example`:
 
 ---
 
+## 2i. Ampliar el modelo sin romper los datos (versión 1.2)
+
+*Skills candidatas: cambiar el modelo de datos de una app con Firestore en producción; formularios con listas en Compose*
+
+### Añadir un valor a un enum ("Otros")
+
+- Si el código recorre `TipoServicio.entries` (como `values()` en Java) en lugar de nombrar cada caso, un valor nuevo entra solo en los totales, las cuentas y el guardado.
+- Un `when` que se usa como expresión sobre un enum **tiene que cubrir todos los casos**. Si falta uno, Kotlin no compila: es una red de seguridad que el `switch` de Java no daba.
+- Una propiedad del enum con valor por defecto (`val opcional: Boolean = false`) marca los casos especiales sin tocar los demás. En Java harían falta dos constructores.
+- **Preguntar las decisiones con un ejemplo concreto**, no en abstracto. "¿Cuenta en el progreso?" no se entendió; "un día con vermú, comida y cena saldría como 3 de 4, como si faltara algo" sí.
+
+### Cambiar el formato de los datos con datos ya guardados
+
+- Se cambió encargado + precio por una **lista de gastos** (`gastos: [{email, centimos}]`), para que en un mismo apartado puedan pagar varias personas.
+- **Leer los dos formatos:** si no existe la lista `gastos`, se convierte el formato antiguo con una función pura (`gastosDelFormatoAntiguo`), que tiene sus pruebas. No hace falta migrar nada en la consola.
+- Al guardar se reescribe el apartado entero (`update` del campo `vermu`, `comida`...), así que **pasa solo al formato nuevo**.
+- Firestore devuelve las listas como `List<*>` de `Map<*, *>`, y los números como `Long`. Se convierten con `as?` y `mapNotNull`, de forma que un dato raro se ignora en lugar de cerrar la app.
+- Un campo que no existe (por ejemplo, `otros` en las fichas antiguas) se lee como `null`, y el apartado sale vacío.
+- El dinero se guarda siempre en céntimos (`Long`). El precio del apartado es una propiedad calculada: `val totalCentimos get() = gastos.sumOf { it.centimos }`.
+
+### Editar una lista en un formulario de Compose
+
+- El estado es una `List` inmutable de filas (`EdicionGasto(email, importeTexto)`). Para añadir, quitar o cambiar una fila se crea una lista nueva (`+`, `filterIndexed`, `toMutableList().also { it[i] = nuevo }`), y Compose repinta.
+- **Guardar la lista al girar el móvil:** un `listSaver` que la aplana a `[descripcion, email1, importe1, email2, importe2...]` y la reconstruye con `chunked(2)`.
+- Una función local dentro del bucle (`fun cambiar(nuevo)`) evita repetir el código que reemplaza la fila.
+- La validación se hace al pulsar Guardar: las filas vacías se ignoran, y las incompletas se marcan en rojo con un mensaje que pone un ejemplo ("12,50").
+- Proponer como pagador a la persona que tiene la sesión abierta.
+
+### El teclado tapa los campos
+
+- Con `enableEdgeToEdge()`, Android **no encoge** la pantalla al sacar el teclado, aunque el manifiesto diga `adjustResize`. El teclado se dibuja encima.
+- Solución: `Modifier.imePadding()` en la columna que se desplaza, antes de `verticalScroll`. Así se reserva abajo el alto del teclado, y Compose lleva a la vista el campo en el que escribes.
+- Hay que ponerlo en **todos** los formularios largos (la ficha y el formulario del evento). En el login ya estaba.
+
+---
+
 ## 3. Integrar Claude en el proyecto
 
 *Skill candidata: arrancar proyecto Android, o una skill de metodología*

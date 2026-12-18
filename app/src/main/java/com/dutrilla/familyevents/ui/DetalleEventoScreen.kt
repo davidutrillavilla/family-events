@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import com.dutrilla.familyevents.R
 import com.dutrilla.familyevents.model.Evento
 import com.dutrilla.familyevents.model.FichaFecha
+import com.dutrilla.familyevents.model.Gasto
 import com.dutrilla.familyevents.model.Servicio
 import com.dutrilla.familyevents.model.TipoServicio
 import com.dutrilla.familyevents.model.eventosDePrueba
@@ -360,7 +361,7 @@ private fun TarjetaCuentas(cuentas: Cuentas, nombres: Map<String, String>) {
                     shape = RoundedCornerShape(12.dp)
                 ) {
                     Text(
-                        "Hay ${cuentas.sinEncargado.aTextoEuros()} sin encargado: no se incluyen en las cuentas",
+                        "Hay ${cuentas.sinEncargado.aTextoEuros()} en gastos sin una persona de la familia: no se incluyen en las cuentas",
                         style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.padding(10.dp)
                     )
@@ -403,7 +404,9 @@ private fun TarjetaDia(
     modifier: Modifier = Modifier
 ) {
     val colores = MaterialTheme.colorScheme
-    val organizados = TipoServicio.entries.count { !ficha.servicio(it).estaVacio() }
+    // El progreso solo cuenta los servicios obligatorios (vermú, comida y cena), no "Otros"
+    val obligatorios = TipoServicio.entries.filterNot { it.opcional }
+    val organizados = obligatorios.count { !ficha.servicio(it).estaVacio() }
     Card(
         onClick = onClick,
         colors = CardDefaults.cardColors(containerColor = colores.surfaceContainerLow),
@@ -424,13 +427,13 @@ private fun TarjetaDia(
                         }
                     }
                     Text(
-                        "$organizados de 3 organizados",
+                        "$organizados de ${obligatorios.size} organizados",
                         style = MaterialTheme.typography.bodySmall,
                         color = colores.onSurfaceVariant
                     )
                     Spacer(Modifier.height(6.dp))
                     LinearProgressIndicator(
-                        progress = { organizados / 3f },
+                        progress = { organizados / obligatorios.size.toFloat() },
                         color = colores.primary,
                         trackColor = colores.surfaceContainerHighest,
                         drawStopIndicator = {},
@@ -450,7 +453,11 @@ private fun TarjetaDia(
             }
             Spacer(Modifier.height(8.dp))
             TipoServicio.entries.forEach { tipo ->
-                FilaServicio(tipo, ficha.servicio(tipo), nombres)
+                val servicio = ficha.servicio(tipo)
+                // "Otros" vacío no se muestra: la tarjeta no se llena de "Sin organizar"
+                if (!(tipo.opcional && servicio.estaVacio())) {
+                    FilaServicio(tipo, servicio, nombres)
+                }
             }
         }
     }
@@ -475,32 +482,41 @@ private fun FilaServicio(tipo: TipoServicio, servicio: Servicio, nombres: Map<St
                 overflow = TextOverflow.Ellipsis
             )
         }
-        servicio.encargado?.let { email ->
-            val nombre = nombres[email.lowercase()] ?: email
+        // Quién ha pagado: con una persona, su avatar y su nombre; con varias, sus avatares juntos
+        val pagadores = servicio.gastos.mapNotNull { it.email?.lowercase() }.distinct()
+        if (pagadores.isNotEmpty()) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy((-6).dp), // se solapan un poco
                 modifier = Modifier
                     .padding(start = 8.dp)
                     .clip(CircleShape)
                     .background(colores.surfaceContainerHighest)
-                    .padding(start = 3.dp, end = 10.dp, top = 3.dp, bottom = 3.dp)
+                    .padding(start = 3.dp, end = if (pagadores.size == 1) 10.dp else 3.dp, top = 3.dp, bottom = 3.dp)
             ) {
-                Avatar(nombre, email, tamano = 22.dp, estilo = MaterialTheme.typography.labelSmall)
-                Spacer(Modifier.width(6.dp))
-                Text(nombre, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                pagadores.forEach { email ->
+                    Avatar(nombres[email] ?: email, email, tamano = 22.dp, estilo = MaterialTheme.typography.labelSmall)
+                }
+                if (pagadores.size == 1) {
+                    val email = pagadores.single()
+                    Text(
+                        nombres[email] ?: email,
+                        style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1,
+                        modifier = Modifier.padding(start = 12.dp) // compensa el solape
+                    )
+                }
             }
         }
-        servicio.precioCentimos?.let {
+        if (servicio.totalCentimos > 0) {
             Text(
-                it.aTextoEuros(),
+                servicio.totalCentimos.aTextoEuros(),
                 style = MaterialTheme.typography.titleSmall,
                 modifier = Modifier.padding(start = 10.dp)
             )
         }
     }
 }
-
-private fun Servicio.estaVacio() = descripcion.isBlank() && encargado == null && precioCentimos == null
 
 
 @Preview(showBackground = true, heightDp = 1400)
@@ -510,11 +526,14 @@ fun DetalleEventoScreenPreview() {
     val fichas = listOf(
         FichaFecha(
             LocalDate.of(2026, 8, 3),
-            vermu = Servicio("Bar Paco", "david@ejemplo.com", 3000),
-            cena = Servicio("Pizzas en casa", "ana@ejemplo.com", 5000)
+            vermu = Servicio("Bar Paco", listOf(Gasto("david@ejemplo.com", 3000))),
+            cena = Servicio(
+                "Pizzas en casa",
+                listOf(Gasto("ana@ejemplo.com", 3500), Gasto("david@ejemplo.com", 1500))
+            )
         ),
         FichaFecha(LocalDate.of(2026, 8, 4)),
-        FichaFecha(LocalDate.of(2026, 8, 5), comida = Servicio("Paella", null, 8550))
+        FichaFecha(LocalDate.of(2026, 8, 5), comida = Servicio("Paella", listOf(Gasto(null, 8550))))
     )
     FamilyEventsTheme {
         DetalleEventoScreen(

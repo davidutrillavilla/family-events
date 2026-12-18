@@ -153,9 +153,10 @@ fun TipoServicio.icono(): Int = when (this) {
     TipoServicio.VERMU -> R.drawable.ic_vermu
     TipoServicio.COMIDA -> R.drawable.ic_comida
     TipoServicio.CENA -> R.drawable.ic_cena
+    TipoServicio.OTROS -> R.drawable.ic_otros
 }
 
-/** Color de cada servicio (fondo, icono): vermú mostaza, comida terracota, cena oliva. */
+/** Color de cada servicio (fondo, icono): vermú mostaza, comida terracota, cena oliva, otros oscuro. */
 @Composable
 fun TipoServicio.colores(): Pair<Color, Color> {
     val c = MaterialTheme.colorScheme
@@ -163,6 +164,8 @@ fun TipoServicio.colores(): Pair<Color, Color> {
         TipoServicio.VERMU -> c.secondaryContainer to c.onSecondaryContainer
         TipoServicio.COMIDA -> c.primaryContainer to c.onPrimaryContainer
         TipoServicio.CENA -> c.tertiaryContainer to c.onTertiaryContainer
+        // Otros: oscuro, para distinguirlo de los tres de comer y del gris de "sin organizar"
+        TipoServicio.OTROS -> c.inverseSurface to c.inverseOnSurface
     }
 }
 
