@@ -13,3 +13,8 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# Firma de publicación: la clave y sus contraseñas NUNCA van al repositorio
+*.jks
+*.keystore
+keystore.properties
